@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GastroCloud — Galéria reálnych &amp; AI jedál</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg-outer: #090b10;
+      --shell: #0e1118;
+      --surface: #141923;
+      --surface-2: #1a2130;
+      --surface-3: #222b3d;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f5f9;
+      --muted: #98a2b8;
+      --pink: #ec2d79;
+      --pink-hover: #ff4790;
+      --amber: #f5a623;
+      --amber-hover: #ffbc47;
+      --purple: #9b5cff;
+      --green: #10b981;
+      --red: #ef4444;
+      --radius-xl: 24px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 92% 8%, rgba(236, 45, 121, 0.32) 0%, rgba(236, 45, 121, 0) 42%),
+        radial-gradient(circle at 8% 92%, rgba(245, 166, 35, 0.20) 0%, rgba(245, 166, 35, 0) 40%),
+        radial-gradient(circle at 50% 50%, #151828 0%, var(--bg-outer) 78%);
+      background-attachment: fixed;
+      line-height: 1.5;
+    }
+
+    a { color: #ff8fb9; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select, textarea { font-family: inherit; }
+
+    /* ================= APP SHELL ================= */
+    .outer-pad {
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1380px;
+      min-height: calc(100vh - 40px);
+      background: rgba(14, 17, 24, 0.96);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ================= SIDEBAR (Screenshot 1 vibe) ================= */
+    .sidebar {
+      background: #0b0e14;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 0;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .brand-orb {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--pink), var(--amber));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 22px rgba(236, 45, 121, 0.45);
+      margin-bottom: 18px;
+      transition: transform 0.2s;
+    }
+    .brand-orb:hover { transform: scale(1.06); }
+
+    .nav-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      border: none;
+      background: transparent;
+      color: #8c96ad;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      position: relative;
+      transition: 0.18s;
+    }
+    .nav-icon:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .nav-icon.active {
+      color: var(--pink);
+      background: rgba(236, 45, 121, 0.12);
+    }
+    .nav-icon.active::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 8px;
+      bottom: 8px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: var(--pink);
+      box-shadow: 0 0 12px var(--pink);
+    }
+    .nav-icon .mini-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--pink);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    .nav-spacer { flex: 1; }
+
+    /* Tooltip on desktop */
+    .nav-icon[data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: 58px;
+      background: #1d2333;
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-6px);
+      transition: 0.15s;
+      border: 1px solid var(--border-strong);
+      z-index: 50;
+    }
+    .nav-icon:hover::after {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* ================= MAIN COLUMN ================= */
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 26px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(14, 17, 24, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      flex-wrap: wrap;
+    }
+
+    .search-pill {
+      display: flex;
+      align-items: center;
+      background: #161b26;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 4px 4px 16px;
+      flex: 1;
+      max-width: 560px;
+      min-width: 220px;
+      transition: border-color 0.2s;
+    }
+    .search-pill:focus-within {
+      border-color: rgba(236, 45, 121, 0.65);
+    }
+    .search-pill input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+      padding: 7px 10px;
+      min-width: 0;
+    }
+    .search-pill button {
+      border: none;
+      border-radius: 999px;
+      padding: 9px 22px;
+      background: linear-gradient(90deg, var(--pink), #f43f5e);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: 0.18s;
+      white-space: nowrap;
+    }
+    .search-pill button:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 0 18px rgba(236, 45, 121, 0.45);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.offline { background: var(--red); }
+
+    .avatar-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px 4px 4px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .avatar-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--amber), var(--pink));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    /* ================= BUTTONS & INPUTS ================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.16s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-3); }
+    .btn-pink {
+      background: linear-gradient(90deg, var(--pink), #f43f5e);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-pink:hover { filter: brightness(1.1); box-shadow: 0 6px 20px rgba(236, 45, 121, 0.35); }
+    .btn-amber {
+      background: linear-gradient(90deg, var(--amber), #f97316);
+      border-color: transparent;
+      color: #161006;
+      font-weight: 800;
+    }
+    .btn-amber:hover { filter: brightness(1.08); box-shadow: 0 6px 20px rgba(245, 166, 35, 0.32); }
+    .btn-green {
+      background: var(--green);
+      border-color: transparent;
+      color: #042117;
+      font-weight: 700;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+    .btn-rect { border-radius: 10px; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .field input, .field select, .field textarea {
+      background: #10141e;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 11px 14px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: 0.15s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--pink);
+      box-shadow: 0 0 0 3px rgba(236, 45, 121, 0.16);
+    }
+
+    /* ================= VIEWS ================= */
+    .content-pad {
+      padding: 24px 26px 40px;
+      flex: 1;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ================= ACCESS GATE (Screenshot 2 Restoran vibe) ================= */
+    .gate-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      gap: 36px;
+      align-items: center;
+      min-height: calc(100vh - 120px);
+      padding: 28px 34px;
+      position: relative;
+      background:
+        radial-gradient(circle at 75% 45%, rgba(245, 166, 35, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 18% 20%, rgba(236, 45, 121, 0.12) 0%, transparent 40%);
+    }
+
+    .gate-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(245, 166, 35, 0.14);
+      border: 1px solid rgba(245, 166, 35, 0.4);
+      color: #ffd07b;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .gate-title {
+      font-size: clamp(2.1rem, 4vw, 3.35rem);
+      font-weight: 900;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      letter-spacing: -0.02em;
+    }
+    .gate-title span {
+      background: linear-gradient(90deg, var(--amber), var(--pink));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .gate-sub {
+      color: #bcc5d8;
+      font-size: 1rem;
+      max-width: 530px;
+      margin: 0 0 24px;
+    }
+
+    .gate-card {
+      background: rgba(20, 25, 35, 0.92);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 480px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .plate-showcase {
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .plate-ring {
+      width: min(390px, 84vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 16px;
+      background: conic-gradient(from 0deg, rgba(245,166,35,0.8), rgba(236,45,121,0.7), rgba(255,255,255,0.08), rgba(245,166,35,0.8));
+      box-shadow: 0 0 70px rgba(245, 166, 35, 0.2), 0 0 90px rgba(236, 45, 121, 0.16);
+      position: relative;
+      animation: slowSpin 38s linear infinite;
+    }
+    .plate-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #11151d;
+      border: 6px solid #0e1118;
+      animation: slowSpinRev 38s linear infinite;
+      display: grid;
+      place-items: center;
+    }
+    .plate-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    @keyframes slowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes slowSpinRev { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+
+    .floating-stat {
+      position: absolute;
+      bottom: 18px;
+      left: 10px;
+      background: rgba(14, 17, 24, 0.92);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .pending-pulse {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(245, 166, 35, 0.16);
+      border: 2px solid var(--amber);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      margin-bottom: 14px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.45); }
+      50% { box-shadow: 0 0 0 16px rgba(245, 166, 35, 0); }
+    }
+
+    /* ================= GALLERY 2-COL (Screenshot 1 layout) ================= */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .stage-card {
+      border-radius: 18px;
+      overflow: hidden;
+      background: #0a0d13;
+      border: 1px solid var(--border);
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: grid;
+      place-items: center;
+    }
+    .stage-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+    .stage-card img.contain-mode { object-fit: contain; background: #07090e; }
+
+    .stage-top-badges {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+    }
+    .type-badge.real {
+      background: rgba(245, 166, 35, 0.9);
+      color: #171005;
+    }
+    .type-badge.ai {
+      background: linear-gradient(90deg, rgba(236, 45, 121, 0.92), rgba(155, 92, 255, 0.92));
+      color: #fff;
+    }
+    .ext-badge {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #f3f5f9;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Bottom player-style bar like Screenshot 1 */
+    .stage-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 28px 16px 12px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--pink), var(--amber));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      backdrop-filter: blur(6px);
+      transition: 0.15s;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .post-meta-block {
+      margin-top: 16px;
+    }
+    .post-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      margin: 0 0 8px;
+      line-height: 1.25;
+    }
+    .post-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+    }
+    .author-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .author-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .author-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--amber), var(--pink));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 1rem;
+    }
+    .post-desc {
+      margin: 14px 0 18px;
+      color: #d2d9e7;
+      font-size: 0.94rem;
+      white-space: pre-wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      border-radius: 14px;
+    }
+
+    /* Comments section (Screenshot 1) */
+    .comments-box { margin-top: 22px; }
+    .comments-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .comment-form {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-strong);
+      padding-bottom: 8px;
+      margin-bottom: 18px;
+    }
+    .comment-form input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+      padding: 6px 2px;
+    }
+    .comment-send {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(236, 45, 121, 0.16);
+      color: var(--pink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .comment-send:hover {
+      background: var(--pink);
+      color: #fff;
+    }
+    .comment-item {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+      align-items: flex-start;
+    }
+    .comment-av {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--surface-3);
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #ffd07b;
+      flex-shrink: 0;
+    }
+
+    /* Right Recommendations Feed (Screenshot 1) */
+    .recs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .recs-header h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .fpill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .fpill.active {
+      background: var(--pink);
+      border-color: var(--pink);
+      color: #fff;
+    }
+    .recs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 760px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .rec-card {
+      display: grid;
+      grid-template-columns: 148px minmax(0, 1fr);
+      gap: 12px;
+      padding: 7px;
+      border-radius: 14px;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: 0.16s;
+      text-align: left;
+      color: var(--text);
+    }
+    .rec-card:hover {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+    .rec-card.active {
+      background: rgba(236, 45, 121, 0.12);
+      border-color: rgba(236, 45, 121, 0.45);
+    }
+    .rec-thumb {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0b0e14;
+    }
+    .rec-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .rec-corner {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .rec-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .rec-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    /* ================= PANELS & CARDS ================= */
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .panel-card h2, .panel-card h3 {
+      margin: 0 0 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .catbox-preview {
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      border: 2px dashed var(--border-strong);
+      background: #0b0e14;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 12px;
+    }
+    .catbox-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .callout {
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      border: 1px solid rgba(245, 166, 35, 0.4);
+      background: rgba(245, 166, 35, 0.1);
+      color: #ffe3ad;
+    }
+    .callout.pink {
+      border-color: rgba(236, 45, 121, 0.4);
+      background: rgba(236, 45, 121, 0.1);
+      color: #ffd0e2;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #10141d;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      font-weight: 700;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .code-inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+
+    .log-box {
+      background: #080a0f;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      height: 170px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+    }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+    .log-in { color: #93c5fd; }
+
+    .admin-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    /* ================= MODALS ================= */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #141923;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .lightbox-img {
+      max-width: 94vw;
+      max-height: 90vh;
+      border-radius: 14px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.85);
+    }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: #1c2333;
+      border: 1px solid var(--pink);
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      z-index: 150;
+      display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show { display: block; }
+
+    /* ================= RESPONSIVE ================= */
+    @media (max-width: 1024px) {
+      .gallery-grid { grid-template-columns: 1fr; }
+      .recs-list { max-height: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+      .gate-hero { grid-template-columns: 1fr; padding: 24px; gap: 28px; }
+    }
+    @media (max-width: 720px) {
+      .outer-pad { padding: 0; }
+      .app-shell {
+        border-radius: 0;
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+        padding-bottom: 68px;
+      }
+      .sidebar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 64px;
+        flex-direction: row;
+        justify-content: space-around;
+        padding: 0 6px;
+        border-right: none;
+        border-top: 1px solid var(--border);
+      }
+      .brand-orb, .nav-spacer, .nav-icon[data-tip]::after { display: none; }
+      .nav-icon.active::before { display: none; }
+      .topbar { padding: 12px 14px; }
+      .content-pad { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="outer-pad">
+    <div class="app-shell">
+      <!-- LEFT ICON SIDEBAR -->
+      <aside class="sidebar">
+        <button class="brand-orb" id="logoBtn" type="button" title="GastroCloud">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c1 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-3 2-5 0 2 1 3 2 3 0-3-1-5 0-8z"/>
+          </svg>
+        </button>
+
+        <button class="nav-icon active" data-nav="gallery" data-tip="Galéria jedál" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
+        </button>
+
+        <button class="nav-icon" data-nav="real" data-tip="Reálne jedlá" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+          </svg>
+        </button>
+
+        <button class="nav-icon" data-nav="ai" data-tip="AI obsah jedál" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/>
+          </svg>
+        </button>
+
+        <button class="nav-icon" data-nav="publish" data-tip="Pridať URL (Catbox.me)" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>
+          </svg>
+        </button>
+
+        <button class="nav-icon" data-nav="guide" data-tip="Catbox.me návod" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+          </svg>
+        </button>
+
+        <div class="nav-spacer"></div>
+
+        <button class="nav-icon" data-nav="admin" data-tip="Admin panel (heslo)" type="button" id="sidebarAdminBtn">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span class="mini-badge" id="pendingBadge" style="display:none;">0</span>
+        </button>
+      </aside>
+
+      <!-- MAIN AREA -->
+      <div class="main-area">
+        <!-- TOPBAR (only visible when approved or in admin) -->
+        <header class="topbar" id="appTopbar" style="display:none;">
+          <form class="search-pill" id="searchForm">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8c96ad" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="searchInput" placeholder="Hľadať jedlo, burger, AI dezert, autora..." />
+            <button type="submit">Hľadať</button>
+          </form>
+
+          <div class="topbar-right">
+            <div class="status-chip" title="Stav MQTT Cloud synchronizácie">
+              <span class="status-dot" id="mqttDot"></span>
+              <span id="mqttStatusText">Cloud: pripájam...</span>
+            </div>
+            <button class="btn btn-pink btn-sm" type="button" id="quickPublishBtn">+ Pridať jedlo</button>
+            <button class="avatar-pill" type="button" id="userBadgeBtn" title="Profil / odhlásiť">
+              <span class="avatar-circle" id="userAvatarInitial">G</span>
+              <span id="userDisplayName">Hosť</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- ===== 1) ACCESS GATE (Facebook-group + Restoran hero style) ===== -->
+        <section class="view active" id="view-gate">
+          <div class="gate-hero">
+            <div>
+              <div class="gate-kicker">🍽️ Súkromná gastro skupina · Reálne &amp; AI jedlá</div>
+              <h1 class="gate-title">Vychutnaj si <span>moje jedlá</span> &amp; AI kulinársky svet</h1>
+              <p class="gate-sub">
+                Komunitná galéria fotiek jedál, ktoré som jedol, aj originálneho AI obsahu jedál.
+                Rovnako ako v skupine na Facebooku musíš najprv <strong>požiadať o prístup</strong> a správca ťa schváli v zaheslovanom Admin paneli.
+              </p>
+
+              <!-- Form before requesting -->
+              <div class="gate-card" id="gateFormCard">
+                <form id="joinRequestForm" style="display:flex; flex-direction:column; gap:12px;">
+                  <label class="field">
+                    Tvoje meno alebo prezývka *
+                    <input type="text" id="reqNameInput" placeholder="napr. Lukáš_SK" maxlength="40" required />
+                  </label>
+                  <label class="field">
+                    Krátka správa pre správcu (voliteľné)
+                    <input type="text" id="reqNoteInput" placeholder="napr. Rád pozerám dobré jedlá!" maxlength="120" />
+                  </label>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:4px;">
+                    <button class="btn btn-amber" type="submit" style="flex:1; padding:12px 20px;">Požiadať o prístup</button>
+                    <button class="btn btn-sm" type="button" id="gateAdminBtn">🔒 Admin vstup</button>
+                  </div>
+                </form>
+                <div style="margin-top:12px; font-size:0.78rem; color:var(--muted); display:flex; align-items:center; gap:7px;">
+                  <span class="status-dot" id="gateMqttDot"></span>
+                  <span id="gateMqttText">Pripájam na cloud...</span>
+                </div>
+              </div>
+
+              <!-- Waiting for approval state -->
+              <div class="gate-card" id="gatePendingCard" style="display:none;">
+                <div class="pending-pulse">⏳</div>
+                <h3 style="margin:0 0 6px;">Žiadosť o prístup bola odoslaná</h3>
+                <p style="margin:0 0 12px; color:var(--muted); font-size:0.88rem;">
+                  Čaká sa na potvrdenie správcom pre používateľa <strong id="pendingUserLabel" style="color:#fff;"></strong>.
+                  Hneď ako ťa správca v Admin paneli schváli, táto stránka sa <strong>automaticky odomkne</strong>.
+                </p>
+                <div style="font-size:0.78rem; color:var(--muted); margin-bottom:14px;">
+                  Tvoj ID kód: <span class="code-inline" id="pendingIdLabel"></span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" type="button" id="resendReqBtn">Odoslať znova</button>
+                  <button class="btn btn-sm btn-danger" type="button" id="cancelReqBtn">Zmeniť meno</button>
+                  <button class="btn btn-sm" type="button" id="pendingAdminBtn" style="margin-left:auto;">🔒 Admin</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="plate-showcase">
+              <div class="plate-ring">
+                <div class="plate-inner">
+                  <img id="gatePlateImg" alt="Ukážka jedla" />
+                </div>
+              </div>
+              <div class="floating-stat">
+                <strong style="color:var(--amber);" id="gatePostsCount">3</strong> príspevky v cloude ·
+                <span style="color:#ff8fb9;">PNG / JPG / Catbox.me</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 2) GALLERY VIEW (Screenshot 1 exact 2-column layout) ===== -->
+        <section class="view" id="view-gallery">
+          <div class="content-pad">
+            <div class="gallery-grid">
+              <!-- LEFT: Big active image viewer + details + comments -->
+              <div>
+                <div class="stage-card" id="stageCard">
+                  <img id="stageImg" alt="Aktívne jedlo" />
+                  <div class="stage-top-badges">
+                    <span class="type-badge real" id="stageTypeBadge">REÁLNE JEDLO</span>
+                    <span class="ext-badge" id="stageExtBadge">CATBOX.ME</span>
+                  </div>
+                  <div class="stage-controls">
+                    <div class="progress-track">
+                      <div class="progress-fill" id="stageProgress" style="width:33%;"></div>
+                    </div>
+                    <div class="controls-row">
+                      <div class="ctrl-group">
+                        <button class="ctrl-btn" id="prevPostBtn" type="button" title="Predchádzajúce">⏮</button>
+                        <button class="ctrl-btn" id="slideshowBtn" type="button" title="Automatické prehrávanie">▶</button>
+                        <button class="ctrl-btn" id="nextPostBtn" type="button" title="Ďalšie">⏭</button>
+                        <span style="font-size:0.78rem; color:#e5e7eb; margin-left:4px;" id="stageCounter">1 / 1</span>
+                      </div>
+                      <div class="ctrl-group">
+                        <button class="ctrl-btn" id="fitToggleBtn" type="button" title="Prispôsobiť obraz">Fit</button>
+                        <button class="ctrl-btn" id="fullscreenBtn" type="button" title="Zväčšiť">⛶</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="post-meta-block">
+                  <h1 class="post-title" id="activeTitle">—</h1>
+                  <div class="post-stats-row">
+                    <span id="activeDate">—</span>
+                    <span>•</span>
+                    <button class="btn btn-sm" id="likeBtn" type="button" style="padding:4px 12px;">
+                      ❤️ <span id="activeLikes">0</span>
+                    </button>
+                    <span id="activeCommentsCountLabel">0 komentárov</span>
+                  </div>
+
+                  <div class="author-bar">
+                    <div class="author-info">
+                      <div class="author-avatar" id="activeAuthorAvatar">G</div>
+                      <div>
+                        <div style="font-weight:700;" id="activeAuthor">—</div>
+                        <div style="font-size:0.78rem; color:var(--muted);" id="activeHost">Externý obrázok (URL)</div>
+                      </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                      <a class="btn btn-sm" id="activeOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer">Otvoriť originál ↗</a>
+                      <button class="btn btn-sm" id="copyUrlBtn" type="button">Kopírovať URL</button>
+                      <button class="btn btn-sm btn-danger" id="adminDeleteActiveBtn" type="button" style="display:none;">Zmazať</button>
+                    </div>
+                  </div>
+
+                  <div class="post-desc" id="activeDesc"></div>
+                </div>
+
+                <!-- Comments -->
+                <div class="comments-box">
+                  <div class="comments-head">
+                    <h3 style="margin:0;" id="commentsHeading">Komentáre (0)</h3>
+                  </div>
+                  <form class="comment-form" id="commentForm">
+                    <input type="text" id="commentInput" placeholder="Napíš svoj komentár k tomuto jedlu..." maxlength="280" required />
+                    <button class="comment-send" type="submit" title="Odoslať komentár">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+                    </button>
+                  </form>
+                  <div id="commentsList"></div>
+                </div>
+              </div>
+
+              <!-- RIGHT: Recommendations feed -->
+              <aside>
+                <div class="recs-header">
+                  <h2>Odporúčané jedlá</h2>
+                  <button class="btn btn-sm" type="button" id="refreshCloudBtn">↻ Cloud</button>
+                </div>
+                <div class="filter-pills">
+                  <button class="fpill active" data-filter="all" type="button">Všetky</button>
+                  <button class="fpill" data-filter="real" type="button">🍽️ Reálne</button>
+                  <button class="fpill" data-filter="ai" type="button">✨ AI jedlo</button>
+                </div>
+                <div class="recs-list" id="recsList"></div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 3) PUBLISH URL VIEW (Catbox.me + text to cloud) ===== -->
+        <section class="view" id="view-publish">
+          <div class="content-pad">
+            <div class="callout pink">
+              <strong>Ako nahrávať obrázky do cloudu:</strong> Do aplikácie sa nenahrávajú žiadne súbory. Nahraj fotku jedla (PNG, JPG, WEBP, GIF…) na <strong>Catbox.me</strong>, skopíruj priamy odkaz <span class="code-inline">https://files.catbox.moe/...</span> a vlož ho nižšie spolu s popisom.
+            </div>
+
+            <div class="grid-2">
+              <div class="panel-card">
+                <h2>Zverejniť nové jedlo</h2>
+                <form id="publishForm" style="display:flex; flex-direction:column; gap:14px;">
+                  <label class="field">
+                    Názov jedla *
+                    <input type="text" id="pubTitle" placeholder="napr. Domáci hovädzí burger s hranolkami" maxlength="90" required />
+                  </label>
+
+                  <label class="field">
+                    Typ obsahu
+                    <select id="pubType">
+                      <option value="real">🍽️ Reálne jedlo (čo som jedol)</option>
+                      <option value="ai">✨ AI obsah jedla (vygenerované)</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    Priama URL adresa obrázka (Catbox.me / PNG / JPG / WEBP / GIF) *
+                    <div style="display:flex; gap:8px;">
+                      <input type="url" id="pubUrl" placeholder="https://files.catbox.moe/abcdef.jpg" style="flex:1;" required />
+                      <a class="btn btn-amber btn-sm" href="https://catbox.me/" target="_blank" rel="noopener noreferrer" style="border-radius:12px;">Catbox.me ↗</a>
+                    </div>
+                  </label>
+
+                  <label class="field">
+                    Text / popis jedla *
+                    <textarea id="pubDesc" rows="4" placeholder="Ako chutilo, kde si to jedol, ingrediencie alebo AI prompt..." maxlength="600" required></textarea>
+                  </label>
+
+                  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button class="btn btn-pink" type="submit" style="padding:12px 24px;">☁️ Zverejniť do cloudu</button>
+                    <button class="btn" type="button" id="clearPubBtn">Vyčistiť</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="panel-card">
+                <h3>Náhľad obrázka</h3>
+                <div class="catbox-preview" id="pubPreviewBox">
+                  Vlož URL obrázka (PNG, JPG, WEBP, GIF…) z Catbox.me a zobrazí sa živý náhľad
+                </div>
+                <div id="pubUrlInfo" style="margin-top:12px; font-size:0.84rem; color:var(--muted);"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 4) CATBOX GUIDE VIEW ===== -->
+        <section class="view" id="view-guide">
+          <div class="content-pad">
+            <div class="panel-card">
+              <h2>📸 Návod: Ako získať URL cez Catbox.me</h2>
+              <ol style="color:#d2d9e7; line-height:1.85; padding-left:20px;">
+                <li>Otvor stránku <a href="https://catbox.me/" target="_blank" rel="noopener noreferrer"><strong>catbox.me</strong></a>.</li>
+                <li>Pretiahni alebo vyber svoju fotku jedla (podporuje <strong>PNG, JPG, JPEG, WEBP, GIF, AVIF</strong> a ďalšie).</li>
+                <li>Po nahratí skopíruj vygenerovaný priamy odkaz začínajúci na <span class="code-inline">https://files.catbox.moe/...</span>.</li>
+                <li>V tejto aplikácii otvor <strong>+ Pridať jedlo</strong>, vlož URL, dopíš názov a popis a klikni na <strong>Zverejniť do cloudu</strong>.</li>
+              </ol>
+              <a class="btn btn-amber" href="https://catbox.me/" target="_blank" rel="noopener noreferrer">Otvoriť Catbox.me ↗</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 5) PASSWORD-PROTECTED ADMIN PANEL ===== -->
+        <section class="view" id="view-admin">
+          <div class="content-pad">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+              <div>
+                <h2 style="margin:0;">👑 Admin panel správcu</h2>
+                <div style="font-size:0.82rem; color:var(--muted);">Správa prístupov (ako FB skupina), príspevkov, hesla a stabilných WSS MQTT brokerov</div>
+              </div>
+              <button class="btn btn-danger btn-sm" id="lockAdminBtn" type="button">🔒 Zamknúť Admin panel</button>
+            </div>
+
+            <div class="admin-tabs">
+              <button class="fpill active" data-atab="users" type="button">Žiadosti &amp; Používatelia</button>
+              <button class="fpill" data-atab="posts" type="button">Správa príspevkov</button>
+              <button class="fpill" data-atab="brokers" type="button">MQTT Brokery (WSS)</button>
+              <button class="fpill" data-atab="settings" type="button">Heslo &amp; Záloha</button>
+            </div>
+
+            <!-- Admin: Users -->
+            <div class="atab-panel" id="atab-users">
+              <div class="panel-card">
+                <h3>Čakajúce žiadosti o prístup</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Meno</th><th>Poznámka</th><th>Dátum</th><th>Akcia</th></tr></thead>
+                    <tbody id="pendingUsersBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="panel-card">
+                <h3>Schválení používatelia (majú prístup)</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Meno</th><th>ID</th><th>Schválený</th><th>Akcia</th></tr></thead>
+                    <tbody id="approvedUsersBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Admin: Posts -->
+            <div class="atab-panel" id="atab-posts" style="display:none;">
+              <div class="panel-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                  <h3 style="margin:0;">Všetky zverejnené jedlá</h3>
+                  <button class="btn btn-green btn-sm" id="adminPushCloudBtn" type="button">☁️ Synchronizovať stav do cloudu</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Náhľad</th><th>Názov</th><th>Typ</th><th>Autor</th><th>URL</th><th>Akcia</th></tr></thead>
+                    <tbody id="adminPostsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Admin: MQTT Brokers -->
+            <div class="atab-panel" id="atab-brokers" style="display:none;">
+              <div class="callout">
+                <strong>Pozor na verejné brokery:</strong> Adresy nižšie sú verejné a ktokoľvek na nich môže čítať správy. Neposielaj cez ne osobné údaje ani skutočné heslá. Na produkciu použi vlastný privátny WSS broker s menom a heslom.
+              </div>
+              <div class="panel-card">
+                <h3>Aktívny WSS MQTT broker</h3>
+                <div class="grid-2" style="gap:12px;">
+                  <label class="field">Rýchly výber brokera
+                    <select id="brokerPresetSelect"></select>
+                  </label>
+                  <label class="field">WSS adresa
+                    <input type="text" id="brokerUrlInput" placeholder="wss://broker.emqx.io:8084/mqtt" />
+                  </label>
+                  <label class="field">Používateľské meno (voliteľné; Shiftr = public)
+                    <input type="text" id="brokerUserInput" />
+                  </label>
+                  <label class="field">Heslo (voliteľné; Shiftr = public)
+                    <input type="password" id="brokerPassInput" />
+                  </label>
+                  <label class="field">Názov cloud miestnosti (topic prefix)
+                    <input type="text" id="brokerPrefixInput" placeholder="gastrocloud/moje-jedla" />
+                  </label>
+                  <label class="field" style="justify-content:flex-end;">
+                    <span style="display:flex; align-items:center; gap:8px; color:var(--text);">
+                      <input type="checkbox" id="autoFailoverCheck" checked />
+                      Automaticky prepnúť na záložný broker pri chybe
+                    </span>
+                  </label>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                  <button class="btn btn-pink" id="saveBrokerBtn" type="button">Uložiť a pripojiť</button>
+                  <button class="btn" id="testBrokersBtn" type="button">Otestovať všetky WSS brokery</button>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <h3>Stabilné verejné WSS adresy</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Broker</th><th>WSS adresa</th><th>Login</th><th>Stav / ms</th><th>Akcia</th></tr></thead>
+                    <tbody id="brokersTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <h3 style="margin:0;">MQTT log</h3>
+                  <button class="btn btn-sm" id="clearLogBtn" type="button">Vyčistiť</button>
+                </div>
+                <div class="log-box" id="mqttLogBox"></div>
+              </div>
+            </div>
+
+            <!-- Admin: Settings -->
+            <div class="atab-panel" id="atab-settings" style="display:none;">
+              <div class="panel-card">
+                <h3>Zmena hesla do Admin panela</h3>
+                <form id="changePassForm" style="display:flex; flex-direction:column; gap:12px; max-width:380px;">
+                  <label class="field">Nové heslo (min. 6 znakov)
+                    <input type="password" id="newAdminPass" minlength="6" required />
+                  </label>
+                  <button class="btn btn-amber" type="submit">Uložiť nové heslo</button>
+                </form>
+              </div>
+              <div class="panel-card">
+                <h3>Záloha dát (JSON)</h3>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button class="btn" id="exportBackupBtn" type="button">Exportovať JSON</button>
+                  <label class="btn" style="cursor:pointer;">
+                    Importovať JSON
+                    <input type="file" id="importBackupInput" accept="application/json" style="display:none;" />
+                  </label>
+                  <button class="btn btn-danger" id="resetSampleBtn" type="button">Obnoviť ukážkové jedlá</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN PASSWORD MODAL -->
+  <div class="modal-bg" id="adminAuthModal">
+    <div class="modal-box">
+      <h2 style="margin:0 0 6px;">🔒 Admin prístup</h2>
+      <p style="margin:0 0 16px; color:var(--muted); font-size:0.86rem;">
+        Zadaj heslo správcu na odomknutie správy používateľov, žiadostí, príspevkov a MQTT brokerov.
+      </p>
+      <form id="adminLoginForm" style="display:flex; flex-direction:column; gap:12px;">
+        <label class="field">
+          Heslo správcu
+          <input type="password" id="adminPassInput" placeholder="••••••••" required autofocus />
+        </label>
+        <div id="adminLoginErr" style="color:#f87171; font-size:0.82rem; display:none;">Nesprávne heslo.</div>
+        <div style="display:flex; gap:10px; margin-top:4px;">
+          <button class="btn btn-pink" type="submit" style="flex:1;">Odomknúť</button>
+          <button class="btn" type="button" id="closeAuthModalBtn">Zrušiť</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX FULLSCREEN MODAL -->
+  <div class="modal-bg" id="lightboxModal">
+    <img class="lightbox-img" id="lightboxImg" alt="Zväčšený obrázok" />
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1) BUILT-IN SVG FOOD ARTWORK (never breaks or 404s!)
+      // ============================================================
+      function makeFoodSvg(bg1, bg2, emoji, label, tagColor) {
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${bg1}"/>
+                <stop offset="100%" stop-color="${bg2}"/>
+              </linearGradient>
+              <radialGradient id="spot" cx="50%" cy="42%" r="46%">
+                <stop offset="0%" stop-color="${tagColor}" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="${tagColor}" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect width="800" height="450" fill="url(#g)"/>
+            <rect width="800" height="450" fill="url(#spot)"/>
+            <circle cx="400" cy="215" r="145" fill="#10131b" stroke="${tagColor}" stroke-width="5" opacity="0.92"/>
+            <circle cx="400" cy="215" r="122" fill="#1a1f2d" stroke="rgba(255,255,255,0.1)" stroke-width="2"/>
+            <text x="400" y="248" font-size="112" text-anchor="middle">${emoji}</text>
+            <text x="400" y="405" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="rgba(255,255,255,0.82)" text-anchor="middle">${label}</text>
+          </svg>`;
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      }
+
+      const SAMPLE_GRILL_SVG = makeFoodSvg("#18131a", "#2b1c15", "🥩", "GRILOVANÝ STEAK & ŠPÍZY", "#f5a623");
+      const SAMPLE_RAMEN_SVG = makeFoodSvg("#131824", "#231426", "🍜", "DOMÁCI PIKANTNÝ RAMEN", "#f97316");
+      const SAMPLE_AI_SVG = makeFoodSvg("#170f2e", "#2d1136", "🧁", "AI GALAKTICKÝ DEZERT", "#ec2d79");
+
+      // ============================================================
+      // 2) VERIFIED STABLE PUBLIC WSS MQTT BROKERS
+      // ============================================================
+      const BROKERS = [
+        { id: "emqx", name: "EMQX Global (Odporúčaný)", url: "wss://broker.emqx.io:8084/mqtt", user: "", pass: "", note: "MQTT 5 / 3.1.1" },
+        { id: "hivemq", name: "HiveMQ Public", url: "wss://broker.hivemq.com:8884/mqtt", user: "", pass: "", note: "Vysoká dostupnosť" },
+        { id: "connectmq", name: "ConnectMQ Public (Pôvodný)", url: "wss://broker.connectmq.com:8084/mqtt", user: "", pass: "", note: "Let's Encrypt TLS" },
+        { id: "mosquitto", name: "Eclipse Mosquitto", url: "wss://test.mosquitto.org:8081", user: "", pass: "", note: "Klasický test server" },
+        { id: "shiftr", name: "Shiftr.io Public", url: "wss://public.cloud.shiftr.io", user: "public", pass: "public", note: "public / public" },
+        { id: "emqx_cn", name: "EMQX CN (Záloha)", url: "wss://broker-cn.emqx.io:8084/mqtt", user: "", pass: "", note: "Ázijský cluster" },
+        { id: "tyckr", name: "Tyckr Public (Záloha)", url: "wss://mqtt.tyckr.io:8081", user: "", pass: "", note: "TLS WebSocket" }
+      ];
+
+      // ============================================================
+      // 3) HASHING HELPER (works on https://, localhost AND file://)
+      // ============================================================
+      function fallbackHash(str) {
+        let h1 = 0xdeadbeef ^ str.length;
+        let h2 = 0x41c6ce57 ^ str.length;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return "fb_" + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+      }
+
+      async function hashPassword(pw) {
+        const salted = "gastrocloud::v1::" + String(pw);
+        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+          try {
+            const buf = new TextEncoder().encode(salted);
+            const digest = await crypto.subtle.digest("SHA-256", buf);
+            return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          } catch {}
+        }
+        return fallbackHash(salted);
+      }
+
+      // Pre-compute hash on startup for default password "admin2026"
+      const DEFAULT_ADMIN_PW = "admin2026";
+
+      // ============================================================
+      // 4) STATE & STORAGE
+      // ============================================================
+      const STORE_KEY = "gastrocloud_app_v1";
+      const VISITOR_KEY = "gastrocloud_visitor_v1";
+
+      const samplePosts = [
+        {
+          id: "post_grill",
+          title: "Grilovaný hovädzí steak & zeleninové špízy",
+          type: "real",
+          url: SAMPLE_GRILL_SVG,
+          desc: "Večerné grilovanie s rozmarínom, cherry paradajkami a klobáskami. Šťavnaté médium prepečenie. Nahraď alebo pridaj vlastné fotky cez Catbox.me URL!",
+          author: "Admin",
+          date: "18. 12. 2026",
+          likes: 24,
+          host: "ukážka"
+        },
+        {
+          id: "post_ramen",
+          title: "Domáci pikantný ramen s vajíčkom",
+          type: "real",
+          url: SAMPLE_RAMEN_SVG,
+          desc: "Silný vývar, jarná cibuľka, sezam a trocha čili oleja. Ideálne jedlo do chladného počasia.",
+          author: "Admin",
+          date: "17. 12. 2026",
+          likes: 18,
+          host: "ukážka"
+        },
+        {
+          id: "post_ai_dessert",
+          title: "AI Galaktický čokoládový dezert s neónovou polevou",
+          type: "ai",
+          url: SAMPLE_AI_SVG,
+          desc: "AI vygenerovaná vízia dezertu budúcnosti — tmavá čokoláda, jedlé zlato a ružovo-fialový karamelový prach.",
+          author: "Admin",
+          date: "16. 12. 2026",
+          likes: 31,
+          host: "ukážka · AI"
+        }
+      ];
+
+      function loadVisitor() {
+        try {
+          const raw = localStorage.getItem(VISITOR_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch {}
+        const v = {
+          id: "u_" + Math.random().toString(36).slice(2, 10),
+          name: "",
+          note: "",
+          requested: false
+        };
+        try { localStorage.setItem(VISITOR_KEY, JSON.stringify(v)); } catch {}
+        return v;
+      }
+
+      function saveVisitor() {
+        try { localStorage.setItem(VISITOR_KEY, JSON.stringify(visitor)); } catch {}
+      }
+
+      function loadAppState() {
+        try {
+          const raw = localStorage.getItem(STORE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            return {
+              posts: Array.isArray(p.posts) && p.posts.length ? p.posts : structuredClone(samplePosts),
+              comments: p.comments && typeof p.comments === "object" ? p.comments : {},
+              likedIds: Array.isArray(p.likedIds) ? p.likedIds : [],
+              pending: Array.isArray(p.pending) ? p.pending : [],
+              approved: Array.isArray(p.approved) ? p.approved : [],
+              adminHash: p.adminHash || "",
+              mqtt: {
+                url: p.mqtt?.url || "wss://broker.emqx.io:8084/mqtt",
+                user: p.mqtt?.user || "",
+                pass: p.mqtt?.pass || "",
+                prefix: p.mqtt?.prefix || "gastrocloud/public-room-1",
+                autoFailover: p.mqtt?.autoFailover !== false
+              }
+            };
+          }
+        } catch {}
+        return {
+          posts: structuredClone(samplePosts),
+          comments: {
+            post_grill: [
+              { id: "c1", author: "Admin", text: "Vitaj v GastroCloud! Komentáre sa synchronizujú naživo cez MQTT.", ts: "Práve teraz" }
+            ]
+          },
+          likedIds: [],
+          pending: [],
+          approved: [],
+          adminHash: "",
+          mqtt: {
+            url: "wss://broker.emqx.io:8084/mqtt",
+            user: "",
+            pass: "",
+            prefix: "gastrocloud/public-room-1",
+            autoFailover: true
+          }
+        };
+      }
+
+      function saveAppState() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      }
+
+      let visitor = loadVisitor();
+      let state = loadAppState();
+      let isAdminUnlocked = false;
+      let activeFilter = "all";
+      let searchQuery = "";
+      let activePostId = state.posts[0]?.id || "";
+      let currentView = "gallery";
+      let slideshowTimer = null;
+      let mqttClient = null;
+      let brokerResults = {};
+      let failoverTried = new Set();
+
+      // ============================================================
+      // 5) SAFE HELPERS
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeImgUrl(url) {
+        const s = String(url || "").trim();
+        if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("data:image/svg+xml")) {
+          return s;
+        }
+        return "";
+      }
+
+      function getUrlExt(url) {
+        if (!url) return "IMG";
+        if (url.startsWith("data:image/svg+xml")) return "SVG";
+        try {
+          const u = new URL(url);
+          const m = u.pathname.match(/\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i);
+          if (u.hostname.includes("catbox.moe")) {
+            return m ? `CATBOX · ${m[1].toUpperCase()}` : "CATBOX.ME";
+          }
+          return m ? m[1].toUpperCase() : "URL";
+        } catch {
+          return "URL";
+        }
+      }
+
+      function getUrlHost(url) {
+        if (!url || url.startsWith("data:")) return "vstavaná ukážka";
+        try { return new URL(url).hostname; } catch { return "externý odkaz"; }
+      }
+
+      function toast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove("show"), 3200);
+      }
+
+      function addLog(msg, cls = "") {
+        const box = $("mqttLogBox");
+        const line = document.createElement("div");
+        line.className = cls;
+        line.textContent = `[${new Date().toLocaleTimeString("sk-SK")}] ${msg}`;
+        box.prepend(line);
+        while (box.children.length > 70) box.lastChild.remove();
+      }
+
+      function setMqttStatus(kind, text) {
+        const dotClass = "status-dot " + (kind === "online" ? "online" : kind === "offline" ? "offline" : "");
+        $("mqttDot").className = dotClass;
+        $("mqttStatusText").textContent = text;
+        $("gateMqttDot").className = dotClass;
+        $("gateMqttText").textContent = text;
+      }
+
+      function isVisitorApproved() {
+        return isAdminUnlocked || state.approved.some((u) => u.id === visitor.id);
+      }
+
+      // ============================================================
+      // 6) MQTT CLOUD SYNC (WSS + Auto-Failover)
+      // ============================================================
+      function topicBase() {
+        return (state.mqtt.prefix || "gastrocloud/public-room-1").replace(/^\/+|\/+$/g, "");
+      }
+
+      function disconnectMqtt() {
+        if (mqttClient) {
+          try {
+            mqttClient.removeAllListeners();
+            mqttClient.end(true);
+          } catch {}
+          mqttClient = null;
+        }
+      }
+
+      function publish(sub, obj, retained = false) {
+        if (!mqttClient || !mqttClient.connected) return false;
+        const topic = `${topicBase()}/${sub}`;
+        const payload = typeof obj === "string" ? obj : JSON.stringify(obj);
+        mqttClient.publish(topic, payload, { qos: 0, retain: retained });
+        addLog(`→ [${sub}] ${payload.slice(0, 120)}`, "log-ok");
+        return true;
+      }
+
+      function pushCloudSnapshots() {
+        publish("posts", state.posts.slice(0, 60), true);
+        publish("comments", state.comments, true);
+        publish("users", { pending: state.pending, approved: state.approved }, true);
+      }
+
+      function connectMqtt(isFailover = false) {
+        if (typeof mqtt === "undefined") {
+          setMqttStatus("offline", "MQTT knižnica chýba");
+          return;
+        }
+        disconnectMqtt();
+        if (!isFailover) failoverTried.clear();
+
+        const url = (state.mqtt.url || "").trim();
+        if (!url.startsWith("wss://") && !url.startsWith("ws://")) {
+          setMqttStatus("offline", "Neplatná WSS adresa");
+          return;
+        }
+        failoverTried.add(url);
+        const host = url.replace(/^wss?:\/\//, "").split("/")[0];
+        setMqttStatus("connecting", `Pripájam ${host}...`);
+        addLog(`Pripájam na ${url}...`);
+
+        const opts = {
+          clientId: "gastro-" + Math.random().toString(16).slice(2, 10),
+          clean: true,
+          connectTimeout: 5500,
+          reconnectPeriod: 0
+        };
+        if (state.mqtt.user) opts.username = state.mqtt.user;
+        if (state.mqtt.pass) opts.password = state.mqtt.pass;
+
+        const t0 = performance.now();
+        let settled = false;
+
+        const onFail = (reason) => {
+          if (settled) return;
+          settled = true;
+          brokerResults[url] = { ok: false, err: reason };
+          setMqttStatus("offline", `Offline (${host})`);
+          addLog(`Chyba ${url}: ${reason}`, "log-err");
+          renderBrokersTable();
+
+          if (state.mqtt.autoFailover) {
+            const next = BROKERS.find((b) => !failoverTried.has(b.url));
+            if (next) {
+              state.mqtt.url = next.url;
+              state.mqtt.user = next.user;
+              state.mqtt.pass = next.pass;
+              saveAppState();
+              syncBrokerInputs();
+              setTimeout(() => connectMqtt(true), 250);
+            }
+          }
+        };
+
+        try {
+          mqttClient = mqtt.connect(url, opts);
+        } catch (e) {
+          onFail(e.message || "Chyba");
+          return;
+        }
+
+        const timer = setTimeout(() => {
+          if (!settled) { disconnectMqtt(); onFail("Timeout"); }
+        }, 6000);
+
+        mqttClient.on("connect", () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          const ms = Math.round(performance.now() - t0);
+          brokerResults[url] = { ok: true, ms };
+          setMqttStatus("online", `Cloud online · ${ms} ms`);
+          addLog(`Pripojené na ${host} (${ms} ms)`, "log-ok");
+          renderBrokersTable();
+
+          const b = topicBase();
+          mqttClient.subscribe([`${b}/posts`, `${b}/comments`, `${b}/users`, `${b}/events`]);
+        });
+
+        mqttClient.on("message", (topic, buf) => {
+          const text = buf.toString();
+          const sub = topic.slice(topicBase().length + 1);
+          addLog(`← [${sub}] ${text.slice(0, 110)}`, "log-in");
+
+          try {
+            const data = JSON.parse(text);
+            if (sub === "posts" && Array.isArray(data) && data.length > 0) {
+              const valid = data.filter((p) => p && p.id && p.title && sanitizeImgUrl(p.url)).map((p) => ({
+                id: String(p.id).slice(0, 40),
+                title: String(p.title).slice(0, 100),
+                type: p.type === "ai" ? "ai" : "real",
+                url: sanitizeImgUrl(p.url),
+                desc: String(p.desc || "").slice(0, 700),
+                author: String(p.author || "Hosť").slice(0, 40),
+                date: String(p.date || "").slice(0, 30),
+                likes: Number(p.likes) || 0,
+                host: String(p.host || getUrlHost(p.url)).slice(0, 40)
+              }));
+              if (valid.length) {
+                state.posts = valid;
+                if (!state.posts.some((x) => x.id === activePostId)) activePostId = state.posts[0].id;
+                saveAppState();
+                renderAll();
+              }
+            } else if (sub === "comments" && data && typeof data === "object") {
+              state.comments = data;
+              saveAppState();
+              renderComments();
+            } else if (sub === "users" && data && typeof data === "object") {
+              const wasApproved = isVisitorApproved();
+              if (Array.isArray(data.pending)) state.pending = data.pending;
+              if (Array.isArray(data.approved)) state.approved = data.approved;
+              saveAppState();
+              renderAdminUsers();
+              if (!wasApproved && isVisitorApproved()) {
+                toast("🎉 Prístup bol schválený! Vitaj v galérii.");
+                showAppForApprovedUser();
+              } else {
+                updatePendingBadge();
+              }
+            } else if (sub === "events" && data && data.ev) {
+              handleLiveEvent(data);
+            }
+          } catch {}
+        });
+
+        mqttClient.on("error", (e) => {
+          clearTimeout(timer);
+          if (!settled) { disconnectMqtt(); onFail(e.message || "Chyba"); }
+        });
+      }
+
+      function handleLiveEvent(d) {
+        if (d.ev === "join_request" && d.user?.id) {
+          if (!state.approved.some((u) => u.id === d.user.id) && !state.pending.some((u) => u.id === d.user.id)) {
+            state.pending.unshift(d.user);
+            saveAppState();
+            renderAdminUsers();
+            if (isAdminUnlocked) toast(`🔔 Nová žiadosť o prístup: ${d.user.name}`);
+          }
+        } else if (d.ev === "approve" && d.user?.id) {
+          state.pending = state.pending.filter((u) => u.id !== d.user.id);
+          if (!state.approved.some((u) => u.id === d.user.id)) state.approved.unshift(d.user);
+          saveAppState();
+          renderAdminUsers();
+          if (d.user.id === visitor.id && !isAdminUnlocked) {
+            toast("🎉 Správca ťa schválil! Vitaj.");
+            showAppForApprovedUser();
+          }
+        } else if (d.ev === "revoke" && d.userId) {
+          state.pending = state.pending.filter((u) => u.id !== d.userId);
+          state.approved = state.approved.filter((u) => u.id !== d.userId);
+          saveAppState();
+          renderAdminUsers();
+          if (d.userId === visitor.id && !isAdminUnlocked) {
+            toast("Tvoj prístup bol odobraný správcom.");
+            enforceGate();
+          }
+        } else if (d.ev === "new_post" && d.post?.id) {
+          if (!state.posts.some((p) => p.id === d.post.id) && sanitizeImgUrl(d.post.url)) {
+            state.posts.unshift(d.post);
+            saveAppState();
+            renderAll();
+            toast(`Nové jedlo: ${d.post.title}`);
+          }
+        } else if (d.ev === "delete_post" && d.postId) {
+          state.posts = state.posts.filter((p) => p.id !== d.postId);
+          if (activePostId === d.postId) activePostId = state.posts[0]?.id || "";
+          saveAppState();
+          renderAll();
+        } else if (d.ev === "like" && d.postId) {
+          const p = state.posts.find((x) => x.id === d.postId);
+          if (p) {
+            p.likes = Math.max(Number(p.likes) || 0, Number(d.likes) || 0);
+            saveAppState();
+            renderActivePost();
+          }
+        } else if (d.ev === "comment" && d.postId && d.comment?.id) {
+          const list = state.comments[d.postId] || [];
+          if (!list.some((c) => c.id === d.comment.id)) {
+            list.unshift(d.comment);
+            state.comments[d.postId] = list;
+            saveAppState();
+            renderComments();
+          }
+        }
+      }
+
+      async function testAllBrokers() {
+        const btn = $("testBrokersBtn");
+        btn.disabled = true;
+        btn.textContent = "Testujem...";
+        await Promise.all(BROKERS.map((b) => new Promise((resolve) => {
+          if (typeof mqtt === "undefined") { brokerResults[b.url] = { ok: false, err: "Chýba CDN" }; resolve(); return; }
+          const t0 = performance.now();
+          let done = false;
+          let tc = null;
+          const fin = (res) => {
+            if (done) return;
+            done = true;
+            clearTimeout(tm);
+            try { tc && tc.end(true); } catch {}
+            brokerResults[b.url] = res;
+            renderBrokersTable();
+            resolve();
+          };
+          const tm = setTimeout(() => fin({ ok: false, err: "Timeout" }), 4200);
+          try {
+            const o = { clientId: "ping-" + Math.random().toString(16).slice(2, 8), clean: true, connectTimeout: 4000, reconnectPeriod: 0 };
+            if (b.user) o.username = b.user;
+            if (b.pass) o.password = b.pass;
+            tc = mqtt.connect(b.url, o);
+            tc.on("connect", () => fin({ ok: true, ms: Math.round(performance.now() - t0) }));
+            tc.on("error", (e) => fin({ ok: false, err: e.message || "Chyba" }));
+          } catch (e) { fin({ ok: false, err: e.message || "Chyba" }); }
+        })));
+        btn.disabled = false;
+        btn.textContent = "Otestovať všetky WSS brokery";
+        toast("Test WSS brokerov hotový");
+      }
+
+      // ============================================================
+      // 7) ACCESS GATE & NAVIGATION
+      // ============================================================
+      function enforceGate() {
+        $("gatePlateImg").src = state.posts[0]?.url || SAMPLE_GRILL_SVG;
+        $("gatePostsCount").textContent = state.posts.length;
+
+        if (isVisitorApproved()) {
+          showAppForApprovedUser();
+          return;
+        }
+        $("appTopbar").style.display = "none";
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        $("view-gate").classList.add("active");
+
+        if (visitor.requested && visitor.name) {
+          $("gateFormCard").style.display = "none";
+          $("gatePendingCard").style.display = "block";
+          $("pendingUserLabel").textContent = visitor.name;
+          $("pendingIdLabel").textContent = visitor.id;
+        } else {
+          $("gateFormCard").style.display = "block";
+          $("gatePendingCard").style.display = "none";
+        }
+      }
+
+      function showAppForApprovedUser() {
+        $("appTopbar").style.display = "flex";
+        const disp = isAdminUnlocked ? "Admin" : (visitor.name || "Člen");
+        $("userDisplayName").textContent = disp;
+        $("userAvatarInitial").textContent = disp[0].toUpperCase();
+        $("adminDeleteActiveBtn").style.display = isAdminUnlocked ? "inline-flex" : "none";
+        updatePendingBadge();
+        navigate(currentView === "gate" ? "gallery" : currentView);
+      }
+
+      function navigate(view) {
+        if (view === "admin" && !isAdminUnlocked) {
+          openAdminModal();
+          return;
+        }
+        if (!isVisitorApproved() && view !== "admin") {
+          enforceGate();
+          return;
+        }
+        if (view === "real") {
+          activeFilter = "real";
+          view = "gallery";
+        } else if (view === "ai") {
+          activeFilter = "ai";
+          view = "gallery";
+        } else if (view === "gallery") {
+          activeFilter = "all";
+        }
+        currentView = view;
+        document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
+        document.querySelectorAll(".nav-icon").forEach((b) => {
+          const n = b.dataset.nav;
+          const active = (view === "gallery" && n === (activeFilter === "real" ? "real" : activeFilter === "ai" ? "ai" : "gallery")) || n === view;
+          b.classList.toggle("active", active);
+        });
+        document.querySelectorAll(".filter-pills .fpill").forEach((fp) => {
+          fp.classList.toggle("active", fp.dataset.filter === activeFilter);
+        });
+        if (view === "gallery") renderGallery();
+        if (view === "admin") { renderAdminUsers(); renderAdminPosts(); renderBrokersTable(); }
+      }
+
+      function updatePendingBadge() {
+        const badge = $("pendingBadge");
+        const count = state.pending.length;
+        if (isAdminUnlocked && count > 0) {
+          badge.style.display = "grid";
+          badge.textContent = count;
+        } else {
+          badge.style.display = "none";
+        }
+      }
+
+      // ============================================================
+      // 8) RENDERING GALLERY, COMMENTS, ADMIN & BROKERS
+      // ============================================================
+      function getFilteredPosts() {
+        const q = searchQuery.trim().toLowerCase();
+        return state.posts.filter((p) => {
+          const mf = activeFilter === "all" || p.type === activeFilter;
+          const mq = !q || p.title.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q) || (p.author || "").toLowerCase().includes(q);
+          return mf && mq;
+        });
+      }
+
+      function renderAll() {
+        $("gatePostsCount").textContent = state.posts.length;
+        $("gatePlateImg").src = state.posts[0]?.url || SAMPLE_GRILL_SVG;
+        renderGallery();
+        renderAdminPosts();
+        renderAdminUsers();
+      }
+
+      function renderGallery() {
+        const list = getFilteredPosts();
+        const recs = $("recsList");
+
+        if (list.length === 0) {
+          recs.innerHTML = `<div class="panel-card" style="text-align:center; color:var(--muted);">Žiadne jedlá nevyhovujú filtru.</div>`;
+          $("activeTitle").textContent = "Žiadny príspevok";
+          $("activeDesc").textContent = "Skús zmeniť filter alebo pridaj prvé jedlo cez Catbox.me URL.";
+          $("stageImg").src = SAMPLE_GRILL_SVG;
+          return;
+        }
+
+        if (!list.some((x) => x.id === activePostId)) {
+          activePostId = list[0].id;
+        }
+
+        recs.innerHTML = list.map((p) => {
+          const isAct = p.id === activePostId;
+          const ext = getUrlExt(p.url);
+          return `
+            <button class="rec-card ${isAct ? "active" : ""}" type="button" data-pick="${esc(p.id)}">
+              <div class="rec-thumb">
+                <img src="${esc(sanitizeImgUrl(p.url))}" alt="${esc(p.title)}" loading="lazy" />
+                <span class="rec-corner">${p.type === "ai" ? "AI" : esc(ext.split(" ")[0])}</span>
+              </div>
+              <div>
+                <div class="rec-title">${esc(p.title)}</div>
+                <div class="rec-meta">${esc(p.author || "Hosť")} · ${p.type === "ai" ? "✨ AI jedlo" : "🍽️ Reálne"}</div>
+                <div class="rec-meta">${esc(p.date || "")} · ❤️ ${Number(p.likes) || 0}</div>
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        recs.querySelectorAll("[data-pick]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activePostId = btn.dataset.pick;
+            renderGallery();
+          });
+        });
+
+        renderActivePost(list);
+      }
+
+      function renderActivePost(list = getFilteredPosts()) {
+        const idx = list.findIndex((p) => p.id === activePostId);
+        const post = list[idx >= 0 ? idx : 0];
+        if (!post) return;
+
+        $("stageImg").src = sanitizeImgUrl(post.url);
+        const tb = $("stageTypeBadge");
+        tb.className = "type-badge " + (post.type === "ai" ? "ai" : "real");
+        tb.textContent = post.type === "ai" ? "✨ AI JEDLO" : "🍽️ REÁLNE JEDLO";
+        $("stageExtBadge").textContent = getUrlExt(post.url);
+        $("stageCounter").textContent = `${idx + 1} / ${list.length}`;
+        $("stageProgress").style.width = `${Math.round(((idx + 1) / list.length) * 100)}%`;
+
+        $("activeTitle").textContent = post.title;
+        $("activeDate").textContent = post.date || "—";
+        $("activeLikes").textContent = Number(post.likes) || 0;
+        $("activeAuthor").textContent = post.author || "Hosť";
+        $("activeAuthorAvatar").textContent = (post.author || "G")[0].toUpperCase();
+        $("activeHost").textContent = `Zdroj: ${post.host || getUrlHost(post.url)}`;
+        $("activeDesc").textContent = post.desc || "";
+        $("activeOpenUrlBtn").href = sanitizeImgUrl(post.url) || "#";
+        $("activeOpenUrlBtn").style.display = post.url.startsWith("data:") ? "none" : "inline-flex";
+        $("adminDeleteActiveBtn").style.display = isAdminUnlocked ? "inline-flex" : "none";
+
+        renderComments();
+      }
+
+      function renderComments() {
+        const list = state.comments[activePostId] || [];
+        $("commentsHeading").textContent = `Komentáre (${list.length})`;
+        $("activeCommentsCountLabel").textContent = `${list.length} komentárov`;
+        $("commentsList").innerHTML = list.length === 0
+          ? `<div style="color:var(--muted); font-size:0.86rem;">Buď prvý, kto okomentuje toto jedlo!</div>`
+          : list.map((c) => `
+              <div class="comment-item">
+                <div class="comment-av">${esc((c.author || "G")[0].toUpperCase())}</div>
+                <div>
+                  <div style="font-size:0.82rem;"><strong>${esc(c.author || "Hosť")}</strong> <span style="color:var(--muted); font-size:0.75rem;">${esc(c.ts || "")}</span></div>
+                  <div style="font-size:0.9rem; color:#dde3ef;">${esc(c.text)}</div>
+                </div>
+              </div>
+            `).join("");
+      }
+
+      function renderAdminUsers() {
+        updatePendingBadge();
+        const pb = $("pendingUsersBody");
+        pb.innerHTML = state.pending.length === 0
+          ? `<tr><td colspan="4" style="color:var(--muted);">Žiadne čakajúce žiadosti.</td></tr>`
+          : state.pending.map((u) => `
+              <tr>
+                <td><strong>${esc(u.name)}</strong><div style="font-size:0.72rem; color:var(--muted);">${esc(u.id)}</div></td>
+                <td>${esc(u.note || "—")}</td>
+                <td>${esc(u.ts || "")}</td>
+                <td style="white-space:nowrap;">
+                  <button class="btn btn-green btn-sm" type="button" data-approve="${esc(u.id)}">✓ Schváliť</button>
+                  <button class="btn btn-danger btn-sm" type="button" data-reject="${esc(u.id)}">✕ Zamietnuť</button>
+                </td>
+              </tr>
+            `).join("");
+
+        pb.querySelectorAll("[data-approve]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const u = state.pending.find((x) => x.id === btn.dataset.approve);
+            if (!u) return;
+            state.pending = state.pending.filter((x) => x.id !== u.id);
+            const approvedObj = { ...u, approvedAt: new Date().toLocaleString("sk-SK") };
+            if (!state.approved.some((x) => x.id === u.id)) state.approved.unshift(approvedObj);
+            saveAppState();
+            renderAdminUsers();
+            publish("events", { ev: "approve", user: approvedObj });
+            pushCloudSnapshots();
+            toast(`Používateľ ${u.name} bol schválený`);
+          });
+        });
+
+        pb.querySelectorAll("[data-reject]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.reject;
+            state.pending = state.pending.filter((x) => x.id !== id);
+            saveAppState();
+            renderAdminUsers();
+            publish("events", { ev: "revoke", userId: id });
+            pushCloudSnapshots();
+            toast("Žiadosť zamietnutá");
+          });
+        });
+
+        const ab = $("approvedUsersBody");
+        ab.innerHTML = state.approved.length === 0
+          ? `<tr><td colspan="4" style="color:var(--muted);">Zatiaľ nikto schválený.</td></tr>`
+          : state.approved.map((u) => `
+              <tr>
+                <td><strong>${esc(u.name)}</strong></td>
+                <td><span class="code-inline">${esc(u.id)}</span></td>
+                <td>${esc(u.approvedAt || "—")}</td>
+                <td><button class="btn btn-danger btn-sm" type="button" data-revoke="${esc(u.id)}">Odobrať</button></td>
+              </tr>
+            `).join("");
+
+        ab.querySelectorAll("[data-revoke]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.revoke;
+            state.approved = state.approved.filter((x) => x.id !== id);
+            saveAppState();
+            renderAdminUsers();
+            publish("events", { ev: "revoke", userId: id });
+            pushCloudSnapshots();
+            toast("Prístup odobraný");
+          });
+        });
+      }
+
+      function renderAdminPosts() {
+        const tbody = $("adminPostsBody");
+        tbody.innerHTML = state.posts.map((p) => `
+          <tr>
+            <td><img src="${esc(sanitizeImgUrl(p.url))}" alt="" style="width:68px; height:40px; object-fit:cover; border-radius:6px;" /></td>
+            <td><strong>${esc(p.title)}</strong></td>
+            <td>${p.type === "ai" ? "✨ AI" : "🍽️ Reálne"}</td>
+            <td>${esc(p.author)}</td>
+            <td><span class="code-inline">${esc(getUrlExt(p.url))}</span></td>
+            <td><button class="btn btn-danger btn-sm" type="button" data-adel="${esc(p.id)}">Zmazať</button></td>
+          </tr>
+        `).join("");
+
+        tbody.querySelectorAll("[data-adel]").forEach((btn) => {
+          btn.addEventListener("click", () => deletePost(btn.dataset.adel));
+        });
+      }
+
+      function deletePost(id) {
+        if (!isAdminUnlocked) return;
+        state.posts = state.posts.filter((p) => p.id !== id);
+        if (activePostId === id) activePostId = state.posts[0]?.id || "";
+        saveAppState();
+        renderAll();
+        publish("events", { ev: "delete_post", postId: id });
+        pushCloudSnapshots();
+        toast("Príspevok vymazaný");
+      }
+
+      function syncBrokerInputs() {
+        $("brokerUrlInput").value = state.mqtt.url;
+        $("brokerUserInput").value = state.mqtt.user || "";
+        $("brokerPassInput").value = state.mqtt.pass || "";
+        $("brokerPrefixInput").value = state.mqtt.prefix;
+        $("autoFailoverCheck").checked = !!state.mqtt.autoFailover;
+        const m = BROKERS.find((b) => b.url === state.mqtt.url);
+        $("brokerPresetSelect").value = m ? m.id : "custom";
+      }
+
+      function renderBrokersTable() {
+        $("brokerPresetSelect").innerHTML = BROKERS.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("") +
+          `<option value="custom">Vlastný WSS broker</option>`;
+        syncBrokerInputs();
+
+        $("brokersTableBody").innerHTML = BROKERS.map((b) => {
+          const active = state.mqtt.url === b.url;
+          const r = brokerResults[b.url];
+          const st = !r ? `<span style="color:var(--muted);">Neotestovaný</span>` :
+            r.ok ? `<span style="color:#34d399; font-weight:700;">Online · ${r.ms} ms</span>` :
+            `<span style="color:#f87171;">Chyba</span>`;
+          return `
+            <tr style="${active ? 'background:rgba(236,45,121,0.1);' : ''}">
+              <td><strong>${esc(b.name)}</strong><div style="font-size:0.72rem; color:var(--muted);">${esc(b.note)}</div></td>
+              <td><span class="code-inline">${esc(b.url)}</span></td>
+              <td>${b.user ? `<span class="code-inline">${esc(b.user)}/${esc(b.pass)}</span>` : "—"}</td>
+              <td>${st}</td>
+              <td><button class="btn btn-sm ${active ? "btn-green" : "btn-pink"}" type="button" data-use-b="${esc(b.id)}">${active ? "Aktívny" : "Použiť"}</button></td>
+            </tr>
+          `;
+        }).join("");
+
+        $("brokersTableBody").querySelectorAll("[data-use-b]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const b = BROKERS.find((x) => x.id === btn.dataset.useB);
+            if (!b) return;
+            state.mqtt.url = b.url;
+            state.mqtt.user = b.user;
+            state.mqtt.pass = b.pass;
+            saveAppState();
+            syncBrokerInputs();
+            connectMqtt(false);
+            toast(`Prepnuté na ${b.name}`);
+          });
+        });
+      }
+
+      // ============================================================
+      // 9) ADMIN MODAL
+      // ============================================================
+      function openAdminModal() {
+        $("adminLoginErr").style.display = "none";
+        $("adminPassInput").value = "";
+        $("adminAuthModal").classList.add("open");
+        setTimeout(() => $("adminPassInput").focus(), 60);
+      }
+
+      // ============================================================
+      // 10) EVENT LISTENERS
+      // ============================================================
+      document.querySelectorAll(".nav-icon").forEach((btn) => {
+        btn.addEventListener("click", () => navigate(btn.dataset.nav));
+      });
+      $("logoBtn").addEventListener("click", () => navigate("gallery"));
+      $("quickPublishBtn").addEventListener("click", () => navigate("publish"));
+
+      // Join Request (Facebook-group flow)
+      $("joinRequestForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = $("reqNameInput").value.trim();
+        if (!name) return;
+        visitor.name = name;
+        visitor.note = $("reqNoteInput").value.trim();
+        visitor.requested = true;
+        saveVisitor();
+
+        const reqObj = { id: visitor.id, name: visitor.name, note: visitor.note, ts: new Date().toLocaleString("sk-SK") };
+        if (!state.pending.some((x) => x.id === reqObj.id)) {
+          state.pending.unshift(reqObj);
+          saveAppState();
+        }
+        publish("events", { ev: "join_request", user: reqObj });
+        pushCloudSnapshots();
+        enforceGate();
+        toast("Žiadosť o prístup odoslaná správcovi!");
+      });
+
+      $("resendReqBtn").addEventListener("click", () => {
+        const reqObj = { id: visitor.id, name: visitor.name, note: visitor.note, ts: new Date().toLocaleString("sk-SK") };
+        publish("events", { ev: "join_request", user: reqObj });
+        toast("Žiadosť znovu odoslaná cez MQTT");
+      });
+
+      $("cancelReqBtn").addEventListener("click", () => {
+        visitor.requested = false;
+        saveVisitor();
+        enforceGate();
+      });
+
+      $("gateAdminBtn").addEventListener("click", openAdminModal);
+      $("pendingAdminBtn").addEventListener("click", openAdminModal);
+      $("closeAuthModalBtn").addEventListener("click", () => $("adminAuthModal").classList.remove("open"));
+      $("adminAuthModal").addEventListener("click", (e) => { if (e.target === $("adminAuthModal")) $("adminAuthModal").classList.remove("open"); });
+
+      $("adminLoginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const entered = $("adminPassInput").value;
+        const enteredHash = await hashPassword(entered);
+        if (!state.adminHash) state.adminHash = await hashPassword(DEFAULT_ADMIN_PW);
+        if (enteredHash === state.adminHash) {
+          isAdminUnlocked = true;
+          $("adminAuthModal").classList.remove("open");
+          showAppForApprovedUser();
+          navigate("admin");
+          toast("Admin panel odomknutý");
+        } else {
+          $("adminLoginErr").style.display = "block";
+        }
+      });
+
+      $("lockAdminBtn").addEventListener("click", () => {
+        isAdminUnlocked = false;
+        toast("Admin panel bol zamknutý");
+        enforceGate();
+      });
+
+      $("userBadgeBtn").addEventListener("click", () => {
+        if (isAdminUnlocked) {
+          navigate("admin");
+        } else {
+          toast(`Prihlásený ako ${visitor.name}`);
+        }
+      });
+
+      // Search & Filter
+      $("searchForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        searchQuery = $("searchInput").value;
+        navigate("gallery");
+      });
+      $("searchInput").addEventListener("input", () => {
+        searchQuery = $("searchInput").value;
+        if (currentView === "gallery") renderGallery();
+      });
+      document.querySelectorAll(".filter-pills .fpill").forEach((fp) => {
+        fp.addEventListener("click", () => {
+          activeFilter = fp.dataset.filter;
+          document.querySelectorAll(".filter-pills .fpill").forEach((x) => x.classList.toggle("active", x === fp));
+          renderGallery();
+        });
+      });
+
+      // Stage controls
+      function stepPost(delta) {
+        const list = getFilteredPosts();
+        if (!list.length) return;
+        const i = Math.max(0, list.findIndex((p) => p.id === activePostId));
+        activePostId = list[(i + delta + list.length) % list.length].id;
+        renderGallery();
+      }
+      $("prevPostBtn").addEventListener("click", () => stepPost(-1));
+      $("nextPostBtn").addEventListener("click", () => stepPost(1));
+      $("slideshowBtn").addEventListener("click", () => {
+        if (slideshowTimer) {
+          clearInterval(slideshowTimer);
+          slideshowTimer = null;
+          $("slideshowBtn").textContent = "▶";
+        } else {
+          slideshowTimer = setInterval(() => stepPost(1), 4500);
+          $("slideshowBtn").textContent = "⏸";
+        }
+      });
+      $("fitToggleBtn").addEventListener("click", () => {
+        $("stageImg").classList.toggle("contain-mode");
+      });
+      $("fullscreenBtn").addEventListener("click", () => {
+        $("lightboxImg").src = $("stageImg").src;
+        $("lightboxModal").classList.add("open");
+      });
+      $("lightboxModal").addEventListener("click", () => $("lightboxModal").classList.remove("open"));
+
+      // Like, Copy, Delete, Comment
+      $("likeBtn").addEventListener("click", () => {
+        const p = state.posts.find((x) => x.id === activePostId);
+        if (!p) return;
+        p.likes = (Number(p.likes) || 0) + 1;
+        saveAppState();
+        renderActivePost();
+        publish("events", { ev: "like", postId: p.id, likes: p.likes });
+        pushCloudSnapshots();
+      });
+
+      $("copyUrlBtn").addEventListener("click", async () => {
+        const p = state.posts.find((x) => x.id === activePostId);
+        if (!p || p.url.startsWith("data:")) { toast("Ukážkový obrázok nemá externú URL"); return; }
+        try { await navigator.clipboard.writeText(p.url); toast("URL skopírovaná"); } catch { toast(p.url); }
+      });
+
+      $("adminDeleteActiveBtn").addEventListener("click", () => deletePost(activePostId));
+
+      $("commentForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = $("commentInput").value.trim();
+        if (!text || !activePostId) return;
+        const c = {
+          id: "c_" + Date.now().toString(36),
+          author: isAdminUnlocked ? "Admin" : (visitor.name || "Člen"),
+          text,
+          ts: new Date().toLocaleString("sk-SK")
+        };
+        if (!state.comments[activePostId]) state.comments[activePostId] = [];
+        state.comments[activePostId].unshift(c);
+        $("commentInput").value = "";
+        saveAppState();
+        renderComments();
+        publish("events", { ev: "comment", postId: activePostId, comment: c });
+        pushCloudSnapshots();
+      });
+
+      $("refreshCloudBtn").addEventListener("click", () => {
+        if (!mqttClient || !mqttClient.connected) { connectMqtt(false); toast("Pripájam na cloud..."); return; }
+        const b = topicBase();
+        mqttClient.unsubscribe([`${b}/posts`, `${b}/comments`], () => {
+          mqttClient.subscribe([`${b}/posts`, `${b}/comments`]);
+          toast("Obnovujem dáta z cloudu...");
+        });
+      });
+
+      // Publish Catbox.me URL + text
+      function updatePubPreview() {
+        const raw = $("pubUrl").value.trim();
+        const clean = sanitizeImgUrl(raw);
+        const box = $("pubPreviewBox");
+        const info = $("pubUrlInfo");
+        if (!raw) {
+          box.innerHTML = "Vlož URL obrázka (PNG, JPG, WEBP, GIF…) z Catbox.me a zobrazí sa živý náhľad";
+          info.textContent = "";
+          return;
+        }
+        if (!clean) {
+          box.innerHTML = `<span style="color:#f87171;">URL musí začínať na https:// alebo http://</span>`;
+          info.textContent = "";
+          return;
+        }
+        box.innerHTML = `<img src="${esc(clean)}" alt="Náhľad" id="livePrevImg" />`;
+        const isCatbox = clean.includes("catbox.moe");
+        const ext = getUrlExt(clean);
+        info.innerHTML = `Detekovaný formát: <span class="code-inline">${esc(ext)}</span> · ${isCatbox ? '<span style="color:#34d399;">Overená doména Catbox.me ✓</span>' : 'Externý odkaz'}`;
+        $("livePrevImg").onerror = () => {
+          box.innerHTML = `<span style="color:#fbbf24;">Obrázok sa nepodarilo načítať. Skontroluj, či ide o priamy odkaz na PNG/JPG/WEBP/GIF súbor.</span>`;
+        };
+      }
+      $("pubUrl").addEventListener("input", updatePubPreview);
+
+      $("publishForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = $("pubTitle").value.trim();
+        const type = $("pubType").value === "ai" ? "ai" : "real";
+        const url = sanitizeImgUrl($("pubUrl").value.trim());
+        const desc = $("pubDesc").value.trim();
+        if (!title || !url || !desc) {
+          toast("Vyplň názov, platnú URL obrázka a popis");
+          return;
+        }
+        const post = {
+          id: "p_" + Date.now().toString(36),
+          title,
+          type,
+          url,
+          desc,
+          author: isAdminUnlocked ? "Admin" : (visitor.name || "Člen"),
+          date: new Date().toLocaleDateString("sk-SK"),
+          likes: 0,
+          host: getUrlHost(url)
+        };
+        state.posts.unshift(post);
+        activePostId = post.id;
+        saveAppState();
+        publish("events", { ev: "new_post", post });
+        pushCloudSnapshots();
+        $("publishForm").reset();
+        updatePubPreview();
+        activeFilter = "all";
+        navigate("gallery");
+        toast("☁️ Jedlo bolo zverejnené do cloudu!");
+      });
+      $("clearPubBtn").addEventListener("click", () => { $("publishForm").reset(); updatePubPreview(); });
+
+      // Admin tabs
+      document.querySelectorAll(".admin-tabs .fpill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".admin-tabs .fpill").forEach((x) => x.classList.toggle("active", x === btn));
+          document.querySelectorAll(".atab-panel").forEach((p) => p.style.display = p.id === `atab-${btn.dataset.atab}` ? "block" : "none");
+        });
+      });
+
+      $("adminPushCloudBtn").addEventListener("click", () => {
+        pushCloudSnapshots();
+        toast("Stav synchronizovaný do MQTT cloudu");
+      });
+
+      $("brokerPresetSelect").addEventListener("change", () => {
+        const b = BROKERS.find((x) => x.id === $("brokerPresetSelect").value);
+        if (b) {
+          $("brokerUrlInput").value = b.url;
+          $("brokerUserInput").value = b.user;
+          $("brokerPassInput").value = b.pass;
+        }
+      });
+
+      $("saveBrokerBtn").addEventListener("click", () => {
+        state.mqtt.url = $("brokerUrlInput").value.trim();
+        state.mqtt.user = $("brokerUserInput").value.trim();
+        state.mqtt.pass = $("brokerPassInput").value;
+        state.mqtt.prefix = $("brokerPrefixInput").value.trim() || "gastrocloud/public-room-1";
+        state.mqtt.autoFailover = $("autoFailoverCheck").checked;
+        saveAppState();
+        connectMqtt(false);
+        toast("Uložené, pripájam na broker...");
+      });
+
+      $("testBrokersBtn").addEventListener("click", testAllBrokers);
+      $("clearLogBtn").addEventListener("click", () => { $("mqttLogBox").innerHTML = ""; });
+
+      $("changePassForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const np = $("newAdminPass").value;
+        if (np.length < 6) return;
+        state.adminHash = await hashPassword(np);
+        saveAppState();
+        $("newAdminPass").value = "";
+        toast("Nové heslo do Admin panela bolo uložené");
+      });
+
+      $("exportBackupBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "gastrocloud-zaloha.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      $("importBackupInput").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const p = JSON.parse(String(r.result));
+            if (Array.isArray(p.posts)) {
+              state = { ...state, ...p };
+              saveAppState();
+              renderAll();
+              renderBrokersTable();
+              toast("Záloha obnovená");
+            }
+          } catch { toast("Neplatný JSON"); }
+          e.target.value = "";
+        };
+        r.readAsText(f);
+      });
+
+      $("resetSampleBtn").addEventListener("click", () => {
+        state.posts = structuredClone(samplePosts);
+        activePostId = state.posts[0].id;
+        saveAppState();
+        renderAll();
+        pushCloudSnapshots();
+        toast("Obnovené ukážkové jedlá");
+      });
+
+      // ============================================================
+      // 11) INIT
+      // ============================================================
+      (async () => {
+        if (!state.adminHash) {
+          state.adminHash = await hashPassword(DEFAULT_ADMIN_PW);
+          saveAppState();
+        }
+        renderBrokersTable();
+        renderAll();
+        enforceGate();
+        connectMqtt(false);
+      })();
+    })();
+  </script>
+</body>
+</html>
