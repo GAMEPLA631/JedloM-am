@@ -2,79 +2,65 @@
 <html lang="sk">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GastroCloud — Reálne &amp; AI jedlá</title>
+<title>GastroCloud — Verejná galéria jedál</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 :root{--bg:#080a0f;--sh:#0e121a;--sf:#141a26;--sf2:#1c2434;--bd:rgba(255,255,255,.09);--tx:#f3f5fa;--mu:#94a0b8;--pk:#ec2d79;--am:#f5a623;--gn:#10b981;--rd:#ef4444}
 *{box-sizing:border-box}html,body{margin:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--tx);background:radial-gradient(circle at 90% 8%,rgba(236,45,121,.34),transparent 42%),radial-gradient(circle at 8% 92%,rgba(245,166,35,.22),transparent 40%),#090b12 fixed;line-height:1.45}
 a{color:#ff94bf;text-decoration:none}a:hover{text-decoration:underline}button,input,select,textarea{font-family:inherit}
-.wrap{padding:18px;min-height:100vh;display:flex;justify-content:center}
-.shell{width:100%;max-width:1360px;min-height:calc(100vh - 36px);background:rgba(14,18,26,.95);border:1px solid var(--bd);border-radius:24px;box-shadow:0 30px 90px rgba(0,0,0,.68);display:grid;grid-template-columns:72px minmax(0,1fr);overflow:hidden}
+.wrap{padding:16px;min-height:100vh;display:flex;justify-content:center}
+.shell{width:100%;max-width:1360px;min-height:calc(100vh - 32px);background:rgba(14,18,26,.95);border:1px solid var(--bd);border-radius:24px;box-shadow:0 30px 90px rgba(0,0,0,.68);display:grid;grid-template-columns:72px minmax(0,1fr);overflow:hidden}
 .side{background:#0a0d14;border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:10px;z-index:20}
 .orb{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--pk),var(--am));color:#fff;display:grid;place-items:center;box-shadow:0 0 24px rgba(236,45,121,.5);margin-bottom:14px;font-size:20px}
-.ni{width:46px;height:46px;border-radius:14px;border:0;background:0;color:#8893ab;cursor:pointer;display:grid;place-items:center;position:relative;transition:.16s}
+.ni{width:46px;height:46px;border-radius:14px;border:0;background:0;color:#8893ab;cursor:pointer;display:grid;place-items:center;position:relative;transition:.16s;font-size:19px}
 .ni:hover{color:#fff;background:rgba(255,255,255,.07)}.ni.on{color:var(--pk);background:rgba(236,45,121,.14)}
 .ni.on::before{content:"";position:absolute;left:-13px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--pk);box-shadow:0 0 12px var(--pk)}
 .mb{position:absolute;top:4px;right:4px;min-width:17px;height:17px;border-radius:99px;background:var(--pk);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
 .main{display:flex;flex-direction:column;min-width:0}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;border-bottom:1px solid var(--bd);background:rgba(14,18,26,.88);backdrop-filter:blur(12px);position:sticky;top:0;z-index:15;flex-wrap:wrap}
-.srch{display:flex;align-items:center;background:#151b28;border:1px solid var(--bd);border-radius:99px;padding:3px 3px 3px 14px;flex:1;max-width:520px;min-width:200px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 22px;border-bottom:1px solid var(--bd);background:rgba(14,18,26,.88);backdrop-filter:blur(12px);position:sticky;top:0;z-index:15;flex-wrap:wrap}
+.srch{display:flex;align-items:center;background:#151b28;border:1px solid var(--bd);border-radius:99px;padding:3px 3px 3px 14px;flex:1;max-width:500px;min-width:190px}
 .srch:focus-within{border-color:rgba(236,45,121,.7)}.srch input{flex:1;border:0;background:0;color:#fff;outline:0;padding:7px 8px;min-width:0;font-size:.9rem}
-.srch button,.b-pk{border:0;border-radius:99px;padding:8px 18px;background:linear-gradient(90deg,var(--pk),#f43f5e);color:#fff;font-weight:700;cursor:pointer;font-size:.84rem;white-space:nowrap}
+.srch button,.b-pk{border:0;border-radius:99px;padding:8px 18px;background:linear-gradient(90deg,var(--pk),#f43f5e);color:#fff;font-weight:700;cursor:pointer;font-size:.83rem;white-space:nowrap}
 .b-pk:hover,.srch button:hover{filter:brightness(1.1);box-shadow:0 0 18px rgba(236,45,121,.4)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:var(--sf2);color:var(--tx);font-size:.82rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:.15s}
 .btn:hover{background:#253046}.b-am{background:linear-gradient(90deg,var(--am),#f97316);border:0;color:#181004;font-weight:800}
-.b-gn{background:var(--gn);border:0;color:#032016;font-weight:800}.b-rd{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.48);color:#fca5a5}
-.sm{padding:5px 10px;font-size:.76rem}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:var(--sf);border:1px solid var(--bd);font-size:.76rem;color:var(--mu)}
+.b-gn{background:var(--gn);border:0;color:#032016;font-weight:800}.b-rd{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.48);color:#fca5a5}.sm{padding:5px 10px;font-size:.75rem}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:var(--sf);border:1px solid var(--bd);font-size:.75rem;color:var(--mu);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--am)}.dot.ok{background:var(--gn);box-shadow:0 0 8px var(--gn)}.dot.er{background:var(--rd)}
-.pad{padding:22px 24px 36px}.v{display:none}.v.on{display:block}
-.gate{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:30px;align-items:center;min-height:calc(100vh - 90px);padding:26px 32px;background:radial-gradient(circle at 76% 45%,rgba(245,166,35,.19),transparent 46%),radial-gradient(circle at 18% 20%,rgba(236,45,121,.13),transparent 40%)}
+.pad{padding:20px 22px 34px}.v{display:none}.v.on{display:block}
+.gate{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:28px;align-items:center;min-height:calc(100vh - 80px);padding:24px 30px;background:radial-gradient(circle at 76% 45%,rgba(245,166,35,.19),transparent 46%),radial-gradient(circle at 18% 20%,rgba(236,45,121,.13),transparent 40%)}
 .gk{display:inline-flex;gap:7px;padding:5px 12px;border-radius:99px;background:rgba(245,166,35,.14);border:1px solid rgba(245,166,35,.4);color:#ffd280;font-size:.74rem;font-weight:800;text-transform:uppercase;margin-bottom:12px}
-.gt{font-size:clamp(2rem,3.8vw,3.1rem);font-weight:900;line-height:1.08;margin:0 0 12px}.gt span{background:linear-gradient(90deg,var(--am),var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent}
+.gt{font-size:clamp(2rem,3.8vw,3rem);font-weight:900;line-height:1.08;margin:0 0 12px}.gt span{background:linear-gradient(90deg,var(--am),var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent}
 .gcard{background:rgba(20,26,38,.92);border:1px solid rgba(255,255,255,.13);border-radius:18px;padding:18px;max-width:460px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
 .plate{display:grid;place-items:center;position:relative}.ring{width:min(360px,80vw);aspect-ratio:1;border-radius:50%;padding:14px;background:conic-gradient(var(--am),var(--pk),rgba(255,255,255,.1),var(--am));box-shadow:0 0 65px rgba(245,166,35,.22),0 0 85px rgba(236,45,121,.18);animation:sp 36s linear infinite}
-.pin{width:100%;height:100%;border-radius:50%;overflow:hidden;border:6px solid #0e121a;animation:spr 36s linear infinite;background:#111}
-.pin img{width:100%;height:100%;object-fit:cover}@keyframes sp{to{transform:rotate(360deg)}}@keyframes spr{to{transform:rotate(-360deg)}}
+.pin{width:100%;height:100%;border-radius:50%;overflow:hidden;border:6px solid #0e121a;animation:spr 36s linear infinite;background:#111}.pin img{width:100%;height:100%;object-fit:cover}@keyframes sp{to{transform:rotate(360deg)}}@keyframes spr{to{transform:rotate(-360deg)}}
 .fstat{position:absolute;bottom:14px;left:14px;background:rgba(12,15,22,.92);border:1px solid var(--bd);border-radius:12px;padding:8px 13px;font-size:.78rem;backdrop-filter:blur(8px)}
-.fld{display:flex;flex-direction:column;gap:5px;font-size:.8rem;color:var(--mu)}
-.fld input,.fld select,.fld textarea{background:#0f141f;border:1px solid rgba(255,255,255,.14);border-radius:11px;color:#fff;padding:10px 12px;font-size:.88rem;outline:0}
-.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--pk);box-shadow:0 0 0 3px rgba(236,45,121,.18)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:.8rem;color:var(--mu)}.fld input,.fld select,.fld textarea{background:#0f141f;border:1px solid rgba(255,255,255,.14);border-radius:11px;color:#fff;padding:10px 12px;font-size:.88rem;outline:0}.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--pk);box-shadow:0 0 0 3px rgba(236,45,121,.18)}
 .gg{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:22px;align-items:start}
-.stage{border-radius:18px;overflow:hidden;background:#080a10;border:1px solid var(--bd);position:relative;aspect-ratio:16/9;display:grid;place-items:center;box-shadow:0 16px 40px rgba(0,0,0,.45)}
-.stage img{width:100%;height:100%;object-fit:cover}.stage img.fit{object-fit:contain;background:#06080d}
+.stage{border-radius:18px;overflow:hidden;background:#080a10;border:1px solid var(--bd);position:relative;aspect-ratio:16/9;display:grid;place-items:center;box-shadow:0 16px 40px rgba(0,0,0,.45)}.stage img{width:100%;height:100%;object-fit:cover}.stage img.fit{object-fit:contain;background:#06080d}
 .sb{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.tb{padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:800;text-transform:uppercase;backdrop-filter:blur(8px)}
-.tb.real{background:rgba(245,166,35,.92);color:#1a1004}.tb.ai{background:linear-gradient(90deg,#ec2d79,#9b5cff);color:#fff}
+.tb{padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:800;text-transform:uppercase;backdrop-filter:blur(8px)}.tb.real{background:rgba(245,166,35,.92);color:#1a1004}.tb.ai{background:linear-gradient(90deg,#ec2d79,#9b5cff);color:#fff}
 .eb{padding:4px 9px;border-radius:7px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.15);font-size:.68rem;font-weight:700}
 .ctrl{position:absolute;left:0;right:0;bottom:0;padding:24px 14px 10px;background:linear-gradient(to top,rgba(0,0,0,.85),transparent);display:flex;flex-direction:column;gap:7px}
 .bar{height:4px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pk),var(--am));transition:.3s}
-.cb{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.12);color:#fff;height:30px;min-width:30px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:.76rem;font-weight:700}
-.cb:hover{background:rgba(255,255,255,.26)}
+.cb{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.12);color:#fff;height:30px;min-width:30px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:.76rem;font-weight:700}.cb:hover{background:rgba(255,255,255,.26)}
 .authbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);flex-wrap:wrap}
 .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--am),var(--pk));display:grid;place-items:center;font-weight:800;color:#fff;flex-shrink:0}
 .desc{margin:12px 0 18px;background:var(--sf);border:1px solid var(--bd);padding:12px 15px;border-radius:14px;color:#d6ddea;font-size:.92rem;white-space:pre-wrap}
 .cf{display:flex;gap:8px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:6px;margin-bottom:14px}.cf input{flex:1;border:0;background:0;color:#fff;outline:0;font-size:.9rem}
 .ci{display:flex;gap:10px;margin-bottom:12px}.cav{width:32px;height:32px;border-radius:50%;background:var(--sf2);display:grid;place-items:center;font-size:.76rem;font-weight:800;color:#ffd07b;flex-shrink:0}
-.fp{padding:5px 11px;border-radius:99px;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font-size:.75rem;font-weight:700;cursor:pointer}
-.fp.on{background:var(--pk);border-color:var(--pk);color:#fff}
+.fp{padding:5px 11px;border-radius:99px;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font-size:.75rem;font-weight:700;cursor:pointer}.fp.on{background:var(--pk);border-color:var(--pk);color:#fff}
 .rl{display:flex;flex-direction:column;gap:10px;max-height:740px;overflow-y:auto;padding-right:3px}
-.rc{display:grid;grid-template-columns:138px minmax(0,1fr);gap:10px;padding:6px;border-radius:13px;background:0;border:1px solid transparent;cursor:pointer;text-align:left;color:var(--tx);transition:.15s}
-.rc:hover{background:var(--sf);border-color:var(--bd)}.rc.on{background:rgba(236,45,121,.13);border-color:rgba(236,45,121,.48)}
-.rt{position:relative;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:#090b10}.rt img{width:100%;height:100%;object-fit:cover}
-.rk{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.8);font-size:9px;font-weight:800;padding:2px 5px;border-radius:5px}
+.rc{display:grid;grid-template-columns:138px minmax(0,1fr);gap:10px;padding:6px;border-radius:13px;background:0;border:1px solid transparent;cursor:pointer;text-align:left;color:var(--tx);transition:.15s}.rc:hover{background:var(--sf);border-color:var(--bd)}.rc.on{background:rgba(236,45,121,.13);border-color:rgba(236,45,121,.48)}
+.rt{position:relative;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:#090b10}.rt img{width:100%;height:100%;object-fit:cover}.rk{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.8);font-size:9px;font-weight:800;padding:2px 5px;border-radius:5px}
 .rtt{font-size:.85rem;font-weight:700;line-height:1.25;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pc{background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:16px}.pc h2,.pc h3{margin:0 0 10px}
-.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.pc{background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:14px}.pc h2,.pc h3{margin:0 0 10px}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .prev{aspect-ratio:16/9;border-radius:13px;border:2px dashed rgba(255,255,255,.16);background:#0a0d14;display:grid;place-items:center;overflow:hidden;color:var(--mu);font-size:.85rem;text-align:center;padding:10px}.prev img{width:100%;height:100%;object-fit:cover}
 .note{border-radius:12px;padding:10px 14px;font-size:.82rem;margin-bottom:14px;border:1px solid rgba(245,166,35,.4);background:rgba(245,166,35,.1);color:#ffe4b0}
-.note.er{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.12);color:#fecaca}
-.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:11px;background:#0f141e}
-table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}th{color:var(--mu);background:rgba(255,255,255,.03)}tr:last-child td{border-bottom:0}
-code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:5px;word-break:break-all}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:11px;background:#0f141e}table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}th{color:var(--mu);background:rgba(255,255,255,.03)}tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:5px;word-break:break-all}
 .log{background:#07090e;border:1px solid var(--bd);border-radius:10px;padding:8px;height:140px;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;font-size:.74rem}
-.mbg{position:fixed;inset:0;background:rgba(0,0,0,.74);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}.mbg.on{display:flex}
-.mbox{width:100%;max-width:410px;background:var(--sf);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:22px}
+.mbg{position:fixed;inset:0;background:rgba(0,0,0,.74);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}.mbg.on{display:flex}.mbox{width:100%;max-width:410px;background:var(--sf);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:22px}
 .toast{position:fixed;right:20px;bottom:20px;background:#1b2232;border:1px solid var(--pk);color:#fff;padding:10px 15px;border-radius:12px;font-size:.84rem;font-weight:600;z-index:150;display:none;box-shadow:0 10px 28px rgba(0,0,0,.5)}.toast.on{display:block}
 @media(max-width:1000px){.gg{grid-template-columns:1fr}.rl{max-height:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.gate{grid-template-columns:1fr;padding:22px}}
 @media(max-width:720px){.wrap{padding:0}.shell{border-radius:0;min-height:100vh;grid-template-columns:1fr;padding-bottom:66px}.side{position:fixed;bottom:0;left:0;right:0;height:62px;flex-direction:row;justify-content:space-around;padding:0;border-right:0;border-top:1px solid var(--bd)}.orb,.ni.on::before{display:none}.top,.pad{padding:12px 14px}}
@@ -90,28 +76,25 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
   <button class="ni" data-n="publish" title="Pridať Catbox URL">➕</button>
   <button class="ni" data-n="guide" title="Catbox návod">❓</button>
   <div style="flex:1"></div>
-  <button class="ni" data-n="admin" id="admBtn" title="Admin (heslo)">🔒<span class="mb" id="pBadge" style="display:none">0</span></button>
+  <button class="ni" data-n="admin" title="Admin (heslo)">🔒<span class="mb" id="pBadge" style="display:none">0</span></button>
 </aside>
 
 <div class="main">
   <header class="top" id="topbar" style="display:none">
-    <form class="srch" id="sForm">
-      <input id="sInp" placeholder="Hľadať jedlo, autora, AI..."><button>Hľadať</button>
-    </form>
+    <form class="srch" id="sForm"><input id="sInp" placeholder="Hľadať jedlo, autora, AI..."><button>Hľadať</button></form>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <div class="chip"><span class="dot" id="mDot"></span><span id="mTxt">Pripájam...</span></div>
+      <div class="chip"><span class="dot" id="mDot"></span><span id="mTxt">Cloud: 0/3</span></div>
       <button class="b-pk" id="qPub">+ Pridať jedlo</button>
       <div class="chip" style="padding:3px 10px 3px 3px;color:#fff"><span class="av" id="uAv" style="width:26px;height:26px;font-size:.75rem">G</span><span id="uNm">Člen</span></div>
     </div>
   </header>
 
-  <!-- GATE (Facebook-group + blocked state + Restoran hero) -->
   <section class="v on" id="v-gate">
     <div class="gate">
       <div>
-        <div class="gk">🍽️ Gastro skupina · Reálne &amp; AI jedlá</div>
+        <div class="gk">🍽️ Verejná gastro skupina · Reálne &amp; AI jedlá</div>
         <h1 class="gt">Vychutnaj si <span>moje jedlá</span> &amp; AI obsah</h1>
-        <p style="color:#b8c2d6;margin:0 0 20px;max-width:500px">Komunitná galéria jedál, ktoré som jedol, aj AI fotiek. Ako v skupine na Facebooku požiadaj o prístup a správca ťa potvrdí v zaheslovanom Admin paneli.</p>
+        <p style="color:#b8c2d6;margin:0 0 20px;max-width:500px">Požiadaj o prístup ako v skupine na Facebooku. Žiadosť príde správcovi naživo cez cloud do zaheslovaného Admin panela.</p>
 
         <div class="gcard" id="gForm">
           <form id="reqForm" style="display:flex;flex-direction:column;gap:11px">
@@ -122,13 +105,13 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
               <button class="btn sm" type="button" id="gAdm1">🔒 Admin</button>
             </div>
           </form>
-          <div style="margin-top:10px;font-size:.76rem;color:var(--mu);display:flex;gap:6px;align-items:center"><span class="dot" id="gmDot"></span><span id="gmTxt">Cloud: pripájam...</span></div>
+          <div style="margin-top:10px;font-size:.75rem;color:var(--mu);display:flex;gap:6px;align-items:center"><span class="dot" id="gmDot"></span><span id="gmTxt">Cloud: pripájam...</span></div>
         </div>
 
         <div class="gcard" id="gPend" style="display:none">
           <h3 style="margin:0 0 6px;color:#ffd07b">⏳ Čaká sa na schválenie</h3>
-          <p style="margin:0 0 12px;font-size:.86rem;color:var(--mu)">Používateľ <strong id="pLbl" style="color:#fff"></strong> čaká na potvrdenie správcom. Stránka sa po schválení automaticky odomkne.</p>
-          <div style="font-size:.75rem;color:var(--mu);margin-bottom:12px">ID: <code id="pIdLbl"></code></div>
+          <p style="margin:0 0 10px;font-size:.86rem;color:var(--mu)">Používateľ <strong id="pLbl" style="color:#fff"></strong> čaká na potvrdenie. Po schválení sa stránka hneď odomkne.</p>
+          <div style="font-size:.74rem;color:var(--mu);margin-bottom:12px">ID: <code id="pIdLbl"></code> · <span id="pCloudStat">Cloud kontrola...</span></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn sm" id="reReq">Odoslať znova</button>
             <button class="btn sm b-rd" id="chName">Zmeniť meno</button>
@@ -138,8 +121,8 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
 
         <div class="gcard" id="gBlock" style="display:none;border-color:rgba(239,68,68,.55)">
           <h3 style="margin:0 0 6px;color:#f87171">🚫 Prístup zablokovaný</h3>
-          <p style="margin:0 0 12px;font-size:.86rem;color:#fecaca">Správca tejto skupiny tvoj účet (<strong id="bLbl"></strong>) zablokoval. Nemôžeš vstúpiť ani znova požiadať o prístup.</p>
-          <button class="btn sm" id="gAdm3">🔒 Admin vstup</button>
+          <p style="margin:0 0 12px;font-size:.86rem;color:#fecaca">Správca zablokoval účet (<strong id="bLbl"></strong>). Nemôžeš vstúpiť ani znova žiadať o prístup.</p>
+          <button class="btn sm" id="gAdm3">🔒 Admin</button>
         </div>
       </div>
 
@@ -150,7 +133,6 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
     </div>
   </section>
 
-  <!-- GALLERY -->
   <section class="v" id="v-gallery"><div class="pad"><div class="gg">
     <div>
       <div class="stage">
@@ -159,32 +141,20 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
         <div class="ctrl">
           <div class="bar"><i id="stBar" style="width:50%"></i></div>
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <div style="display:flex;gap:6px;align-items:center">
-              <button class="cb" id="pPrev">⏮</button><button class="cb" id="pPlay">▶</button><button class="cb" id="pNext">⏭</button>
-              <span style="font-size:.75rem" id="stNum">1/1</span>
-            </div>
-            <div style="display:flex;gap:6px">
-              <button class="cb" id="pFit">Fit</button><button class="cb" id="pFull">⛶</button>
-            </div>
+            <div style="display:flex;gap:6px;align-items:center"><button class="cb" id="pPrev">⏮</button><button class="cb" id="pPlay">▶</button><button class="cb" id="pNext">⏭</button><span style="font-size:.75rem" id="stNum">1/1</span></div>
+            <div style="display:flex;gap:6px"><button class="cb" id="pFit">Fit</button><button class="cb" id="pFull">⛶</button></div>
           </div>
         </div>
       </div>
-      <h1 style="font-size:1.38rem;margin:14px 0 6px" id="aTitle">—</h1>
-      <div style="display:flex;gap:12px;align-items:center;color:var(--mu);font-size:.83rem;margin-bottom:10px;flex-wrap:wrap">
+      <h1 style="font-size:1.36rem;margin:14px 0 6px" id="aTitle">—</h1>
+      <div style="display:flex;gap:11px;align-items:center;color:var(--mu);font-size:.82rem;margin-bottom:10px;flex-wrap:wrap">
         <span id="aDate">—</span><span id="aSync" class="eb">CLOUD</span>
         <button class="btn sm" id="likeBtn">❤️ <span id="aLikes">0</span></button>
         <span id="aCC">0 komentárov</span>
       </div>
       <div class="authbar">
-        <div style="display:flex;gap:10px;align-items:center">
-          <div class="av" id="aAv">G</div>
-          <div><div style="font-weight:700" id="aAuth">—</div><div style="font-size:.76rem;color:var(--mu)" id="aHost">—</div></div>
-        </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap">
-          <a class="btn sm" id="aOrig" target="_blank" rel="noopener">Originál ↗</a>
-          <button class="btn sm" id="aCopy">Kopírovať URL</button>
-          <button class="btn sm b-rd" id="aDel" style="display:none">Zmazať</button>
-        </div>
+        <div style="display:flex;gap:10px;align-items:center"><div class="av" id="aAv">G</div><div><div style="font-weight:700" id="aAuth">—</div><div style="font-size:.75rem;color:var(--mu)" id="aHost">—</div></div></div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap"><a class="btn sm" id="aOrig" target="_blank" rel="noopener">Originál ↗</a><button class="btn sm" id="aCopy">Kopírovať URL</button><button class="btn sm b-rd" id="aDel" style="display:none">Zmazať</button></div>
       </div>
       <div class="desc" id="aDesc"></div>
       <h3 style="margin:0 0 10px" id="cHead">Komentáre (0)</h3>
@@ -193,31 +163,21 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
     </div>
 
     <aside>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <h2 style="margin:0;font-size:1.05rem">Odporúčané jedlá</h2>
-        <button class="btn sm" id="refBtn">↻ Cloud</button>
-      </div>
-      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
-        <button class="fp on" data-f="all">Všetky</button>
-        <button class="fp" data-f="real">🍽️ Reálne</button>
-        <button class="fp" data-f="ai">✨ AI</button>
-      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0;font-size:1.05rem">Odporúčané jedlá</h2><button class="btn sm" id="refBtn">↻ Cloud</button></div>
+      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap"><button class="fp on" data-f="all">Všetky</button><button class="fp" data-f="real">🍽️ Reálne</button><button class="fp" data-f="ai">✨ AI</button></div>
       <div class="rl" id="rList"></div>
     </aside>
   </div></div></section>
 
-  <!-- PUBLISH -->
   <section class="v" id="v-publish"><div class="pad">
-    <div class="note">Nahraj obrázok (PNG, JPG, WEBP, GIF…) na <strong>Catbox.me</strong>, skopíruj priamy link <code>https://files.catbox.moe/...</code> a vlož ho nižšie. Príspevok sa <strong>verejne zverejní do cloudu pre všetkých</strong>.</div>
+    <div class="note">Nahraj obrázok (PNG, JPG, WEBP, GIF…) na <strong>Catbox.me</strong>, skopíruj priamy link <code>https://files.catbox.moe/...</code> a vlož ho nižšie. Odošle sa súčasne na <strong>všetky pripojené cloud brokery</strong> pre všetkých.</div>
     <div class="g2">
       <div class="pc">
-        <h2>Zverejniť jedlo do cloudu</h2>
+        <h2>Zverejniť jedlo do verejného cloudu</h2>
         <form id="pubForm" style="display:flex;flex-direction:column;gap:12px">
           <label class="fld">Názov jedla *<input id="pTit" maxlength="90" required placeholder="Domáci burger..."></label>
           <label class="fld">Typ obsahu<select id="pTyp"><option value="real">🍽️ Reálne jedlo</option><option value="ai">✨ AI obsah jedla</option></select></label>
-          <label class="fld">Priama URL (Catbox.me / PNG / JPG / WEBP / GIF) *
-            <div style="display:flex;gap:7px"><input id="pUrl" type="url" required style="flex:1" placeholder="https://files.catbox.moe/abc.jpg"><a class="btn b-am sm" href="https://catbox.me/" target="_blank" rel="noopener">Catbox ↗</a></div>
-          </label>
+          <label class="fld">Priama URL (Catbox.me / PNG / JPG / WEBP / GIF) *<div style="display:flex;gap:7px"><input id="pUrl" type="url" required style="flex:1" placeholder="https://files.catbox.moe/abc.jpg"><a class="btn b-am sm" href="https://catbox.me/" target="_blank" rel="noopener">Catbox ↗</a></div></label>
           <label class="fld">Popis jedla *<textarea id="pDes" rows="4" maxlength="600" required placeholder="Ako chutilo, ingrediencie alebo AI prompt..."></textarea></label>
           <button class="b-pk" style="padding:11px">☁️ Verejne zverejniť</button>
         </form>
@@ -226,25 +186,23 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
     </div>
   </div></section>
 
-  <!-- GUIDE -->
   <section class="v" id="v-guide"><div class="pad"><div class="pc">
-    <h2>📸 Ako zverejniť cez Catbox.me</h2>
+    <h2>📸 Návod: URL cez Catbox.me</h2>
     <ol style="color:#d2dae8;line-height:1.9">
-      <li>Otvor <a href="https://catbox.me/" target="_blank" rel="noopener"><strong>catbox.me</strong></a> a nahraj PNG/JPG/WEBP/GIF fotku.</li>
+      <li>Otvor <a href="https://catbox.me/" target="_blank" rel="noopener"><strong>catbox.me</strong></a> a nahraj PNG/JPG/WEBP/GIF obrázok.</li>
       <li>Skopíruj priamy link <code>https://files.catbox.moe/...</code>.</li>
-      <li>Vlož link do <strong>+ Pridať jedlo</strong>, doplň text a odošli do cloudu.</li>
+      <li>Vlož link do <strong>+ Pridať jedlo</strong>, doplň názov/popis a odošli.</li>
     </ol>
     <a class="btn b-am" href="https://catbox.me/" target="_blank" rel="noopener">Otvoriť Catbox.me ↗</a>
   </div></div></section>
 
-  <!-- ADMIN -->
   <section class="v" id="v-admin"><div class="pad">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
       <h2 style="margin:0">👑 Admin panel</h2>
-      <div style="display:flex;gap:8px"><button class="btn b-gn sm" id="pushAll">☁️ Odoslať všetko do cloudu</button><button class="btn b-rd sm" id="lockBtn">🔒 Zamknúť</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn b-gn sm" id="pushAll">☁️ Vynútiť sync cloudu</button><button class="btn b-rd sm" id="lockBtn">🔒 Zamknúť</button></div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
-      <button class="fp on" data-a="users">Členovia &amp; blokovanie</button>
+      <button class="fp on" data-a="users">Žiadosti &amp; blokovanie</button>
       <button class="fp" data-a="posts">Príspevky</button>
       <button class="fp" data-a="brokers">MQTT Brokery</button>
       <button class="fp" data-a="sets">Heslo &amp; záloha</button>
@@ -256,27 +214,23 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
       <div class="pc"><h3>🚫 Zablokovaní členovia</h3><div class="tw"><table><thead><tr><th>Meno</th><th>ID</th><th>Akcia</th></tr></thead><tbody id="tbBlk"></tbody></table></div></div>
     </div>
 
-    <div class="ap" id="ap-posts" style="display:none"><div class="pc"><h3>Všetky jedlá</h3><div class="tw"><table><thead><tr><th>Foto</th><th>Názov</th><th>Typ</th><th>Autor</th><th>Akcia</th></tr></thead><tbody id="tbPosts"></tbody></table></div></div></div>
+    <div class="ap" id="ap-posts" style="display:none"><div class="pc"><h3>Všetky jedlá</h3><div class="tw"><table><thead><tr><th>Foto</th><th>Názov</th><th>Typ</th><th>Autor</th><th>Stav</th><th>Akcia</th></tr></thead><tbody id="tbPosts"></tbody></table></div></div></div>
 
     <div class="ap" id="ap-brokers" style="display:none">
-      <div class="note">Verejné WSS brokery sú otvorené pre všetkých. Na 100% súkromie použi vlastný privátny WSS broker.</div>
+      <div class="note">Všetky hlavné brokery nižšie (<strong>EMQX + HiveMQ + ConnectMQ</strong>) bežia <strong>súčasne</strong> v jednom meshi, aby sa žiadosti, obrázky aj texty okamžite videli medzi všetkými zariadeniami. Neposielaj cez ne citlivé osobné údaje.</div>
       <div class="pc">
         <div class="g2" style="gap:10px">
-          <label class="fld">Výber brokera<select id="bPre"></select></label>
-          <label class="fld">WSS adresa<input id="bUrl"></label>
-          <label class="fld">Meno (Shiftr=public)<input id="bUsr"></label>
-          <label class="fld">Heslo (Shiftr=public)<input id="bPwd" type="password"></label>
-          <label class="fld">Cloud miestnosť (prefix)<input id="bPfx"></label>
-          <label class="fld" style="justify-content:flex-end"><span style="display:flex;gap:7px;align-items:center;color:#fff"><input type="checkbox" id="bFail" checked>Auto-failover pri chybe</span></label>
+          <label class="fld">Cloud miestnosť (rovnaká pre všetkých!)<input id="bPfx"></label>
+          <label class="fld">Pridať vlastný WSS broker (voliteľné)<div style="display:flex;gap:6px"><input id="bCustom" placeholder="wss://..." style="flex:1"><button class="btn sm b-pk" id="bAdd" type="button">Pridať</button></div></label>
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="b-pk" id="bSave">Uložiť &amp; pripojiť</button><button class="btn" id="bTest">Otestovať všetky</button></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="b-pk" id="bReconn">Uložiť &amp; prepojiť všetky</button><button class="btn" id="bTest">Otestovať všetky WSS</button></div>
       </div>
-      <div class="pc"><div class="tw"><table><thead><tr><th>Broker</th><th>WSS adresa</th><th>Stav</th><th>Akcia</th></tr></thead><tbody id="tbBrk"></tbody></table></div></div>
+      <div class="pc"><div class="tw"><table><thead><tr><th>Broker</th><th>WSS adresa</th><th>Stav</th><th>Ping</th></tr></thead><tbody id="tbBrk"></tbody></table></div></div>
       <div class="pc"><div class="log" id="logBox"></div></div>
     </div>
 
     <div class="ap" id="ap-sets" style="display:none">
-      <div class="pc"><h3>Zmeniť heslo správcu</h3><form id="pwForm" style="display:flex;gap:8px;flex-wrap:wrap"><input id="newPw" type="password" minlength="6" required placeholder="Nové heslo (min 6 znakov)" style="background:#0f141f;border:1px solid var(--bd);color:#fff;border-radius:10px;padding:9px 12px"><button class="btn b-am">Uložiť heslo</button></form></div>
+      <div class="pc"><h3>Zmeniť heslo správcu</h3><form id="pwForm" style="display:flex;gap:8px;flex-wrap:wrap"><input id="newPw" type="password" minlength="6" required placeholder="Nové heslo (min 6)" style="background:#0f141f;border:1px solid var(--bd);color:#fff;border-radius:10px;padding:9px 12px"><button class="btn b-am">Uložiť</button></form></div>
       <div class="pc"><h3>Záloha</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="expBtn">Export JSON</button><label class="btn" style="cursor:pointer">Import JSON<input type="file" id="impInp" accept="application/json" hidden></label></div></div>
     </div>
   </div></section>
@@ -291,173 +245,182 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.76rem;background:rgb
     <div style="display:flex;gap:8px"><button class="b-pk" style="flex:1">Odomknúť</button><button class="btn" type="button" id="clsAuth">Zrušiť</button></div>
   </form>
 </div></div>
-
 <div class="mbg" id="lbMod"><img id="lbImg" style="max-width:94vw;max-height:90vh;border-radius:14px"></div>
 <div class="toast" id="tst"></div>
 
 <script>
 (()=>{
 const mkSvg=(a,b,e,t,c)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="400" cy="210" r="140" fill="#10131b" stroke="${c}" stroke-width="5"/><text x="400" y="245" font-size="112" text-anchor="middle">${e}</text><text x="400" y="402" font-family="Arial" font-size="24" font-weight="700" fill="#eee" text-anchor="middle">${t}</text></svg>`);
-const SVGS={
-  "svg:grill":mkSvg("#18131a","#2d1c15","🥩","GRILOVANÝ STEAK & ŠPÍZY","#f5a623"),
-  "svg:ramen":mkSvg("#131824","#261528","🍜","DOMÁCI PIKANTNÝ RAMEN","#f97316"),
-  "svg:ai":mkSvg("#170f2e","#2f1239","🧁","AI GALAKTICKÝ DEZERT","#ec2d79")
-};
+const SVGS={"svg:grill":mkSvg("#18131a","#2d1c15","🥩","GRILOVANÝ STEAK","#f5a623"),"svg:ramen":mkSvg("#131824","#261528","🍜","DOMÁCI RAMEN","#f97316"),"svg:ai":mkSvg("#170f2e","#2f1239","🧁","AI DEZERT","#ec2d79")};
 const BRK=[
-  {id:"emqx",n:"EMQX Global (Predvolený)",u:"wss://broker.emqx.io:8084/mqtt",usr:"",pw:""},
-  {id:"hivemq",n:"HiveMQ Public",u:"wss://broker.hivemq.com:8884/mqtt",usr:"",pw:""},
-  {id:"connectmq",n:"ConnectMQ Public",u:"wss://broker.connectmq.com:8084/mqtt",usr:"",pw:""},
-  {id:"mosquitto",n:"Eclipse Mosquitto",u:"wss://test.mosquitto.org:8081",usr:"",pw:""},
-  {id:"shiftr",n:"Shiftr.io Public",u:"wss://public.cloud.shiftr.io",usr:"public",pw:"public"},
-  {id:"emqx_cn",n:"EMQX CN (Záloha)",u:"wss://broker-cn.emqx.io:8084/mqtt",usr:"",pw:""},
-  {id:"tyckr",n:"Tyckr Public (Záloha)",u:"wss://mqtt.tyckr.io:8081",usr:"",pw:""}
+  {id:"emqx",n:"EMQX Global",u:"wss://broker.emqx.io:8084/mqtt",mesh:true},
+  {id:"hivemq",n:"HiveMQ Public",u:"wss://broker.hivemq.com:8884/mqtt",mesh:true},
+  {id:"connectmq",n:"ConnectMQ Public",u:"wss://broker.connectmq.com:8084/mqtt",mesh:true},
+  {id:"mosquitto",n:"Eclipse Mosquitto",u:"wss://test.mosquitto.org:8081"},
+  {id:"shiftr",n:"Shiftr.io (public/public)",u:"wss://public.cloud.shiftr.io",usr:"public",pw:"public"},
+  {id:"emqx_cn",n:"EMQX CN",u:"wss://broker-cn.emqx.io:8084/mqtt"},
+  {id:"tyckr",n:"Tyckr Public",u:"wss://mqtt.tyckr.io:8081"}
 ];
 const SAMPLES=[
-  {id:"demo_1",title:"Grilovaný steak & zeleninové špízy",type:"real",url:"svg:grill",desc:"Ukážka reálneho jedla. Pridaj vlastné fotky cez Catbox.me URL — budú viditeľné pre všetkých!",author:"Admin",date:"18.12.2026",likes:12,synced:true},
-  {id:"demo_2",title:"Domáci pikantný ramen s vajíčkom",type:"real",url:"svg:ramen",desc:"Silný vývar, jarná cibuľka a čili olej.",author:"Admin",date:"17.12.2026",likes:9,synced:true},
-  {id:"demo_3",title:"AI Galaktický dezert",type:"ai",url:"svg:ai",desc:"AI vygenerovaný dezert budúcnosti s neónovou polevou.",author:"Admin",date:"16.12.2026",likes:21,synced:true}
+  {id:"demo_1",title:"Grilovaný steak & špízy",type:"real",url:"svg:grill",desc:"Ukážkové jedlo. Pridaj vlastné fotky cez Catbox.me URL — budú verejné pre všetkých!",author:"Admin",date:"18.12.2026",likes:12,ts:1,synced:true},
+  {id:"demo_2",title:"Domáci pikantný ramen",type:"real",url:"svg:ramen",desc:"Silný vývar, jarná cibuľka a čili olej.",author:"Admin",date:"17.12.2026",likes:9,ts:1,synced:true},
+  {id:"demo_3",title:"AI Galaktický dezert",type:"ai",url:"svg:ai",desc:"AI vygenerovaný dezert budúcnosti.",author:"Admin",date:"16.12.2026",likes:21,ts:1,synced:true}
 ];
-const $=id=>document.getElementById(id),SK="gc_state_v2",VK="gc_vis_v2";
+const $=id=>document.getElementById(id),SK="gc_v3",VK="gc_vis_v3",DEF_PFX="gastrocloud/pub-v3";
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-const safeU=u=>{u=String(u||"").trim();return u.startsWith("https://")||u.startsWith("http://")||SVGS[u]?u:""};
+const safeU=u=>{u=String(u||"").trim();return /^https?:\/\//i.test(u)||SVGS[u]?u:""};
 const imgSrc=u=>SVGS[u]||safeU(u)||SVGS["svg:grill"];
 const extOf=u=>{if(SVGS[u])return"UKÁŽKA";try{const x=new URL(u),m=x.pathname.match(/\.(png|jpe?g|webp|gif|avif)$/i);return x.hostname.includes("catbox.moe")?(m?"CATBOX·"+m[1].toUpperCase():"CATBOX"):(m?m[1].toUpperCase():"URL")}catch{return"URL"}};
 const hostOf=u=>{if(SVGS[u])return"vstavaná ukážka";try{return new URL(u).hostname}catch{return"externý link"}};
-const toast=m=>{const t=$("tst");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3e3)};
-const log=(m,c="")=>{const b=$("logBox"),d=document.createElement("div");d.style.color=c==="ok"?"#34d399":c==="er"?"#f87171":"#93c5fd";d.textContent=`[${new Date().toLocaleTimeString("sk-SK")}] ${m}`;b.prepend(d);while(b.children.length>60)b.lastChild.remove()};
+const toast=m=>{const t=$("tst");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)};
+const log=(m,c="")=>{const b=$("logBox"),d=document.createElement("div");d.style.color=c==="ok"?"#34d399":c==="er"?"#f87171":"#93c5fd";d.textContent=`[${new Date().toLocaleTimeString("sk-SK")}] ${m}`;b.prepend(d);while(b.children.length>70)b.lastChild.remove()};
 
 async function hsh(p){
-  const s="gc::v2::"+p;
+  const s="gc::v3::"+p;
   if(window.crypto&&crypto.subtle&&isSecureContext){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch{}}
   let h=0;for(let i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return"f"+h.toString(16);
 }
-
-let vis=(()=>{try{return JSON.parse(localStorage.getItem(VK))||null}catch{return null}})()||{id:"u_"+Math.random().toString(36).slice(2,9),name:"",note:"",req:false};
+let vis=(()=>{try{return JSON.parse(localStorage.getItem(VK))}catch{return null}})()||{id:"u_"+Math.random().toString(36).slice(2,9),name:"",note:"",req:false};
 const saveV=()=>{try{localStorage.setItem(VK,JSON.stringify(vis))}catch{}};
-
-let st=(()=>{try{const x=JSON.parse(localStorage.getItem(SK));if(x&&Array.isArray(x.posts))return x}catch{}return null})()||{
-  posts:structuredClone(SAMPLES),comments:{},users:{},adminHash:"",
-  mqtt:{url:BRK[0].u,usr:"",pw:"",pfx:"gastrocloud/public-v2",fail:true}
-};
+let st=(()=>{try{const x=JSON.parse(localStorage.getItem(SK));if(x&&x.posts)return x}catch{}return null})()||{posts:{},comments:{},users:{},adminHash:"",pfx:DEF_PFX,custom:[]};
+SAMPLES.forEach(s=>{if(!st.posts[s.id])st.posts[s.id]=s});
 const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(st))}catch{}};
 
-let adm=false,flt="all",sq="",aid=st.posts[0]?.id||"",view="gallery",playT=null,cli=null,bRes={},tried=new Set();
-const pfx=()=>String(st.mqtt.pfx||"gastrocloud/public-v2").replace(/^\/+|\/+$/g,"");
-const myStatus=()=>adm?"approved":(st.users[vis.id]?.status||"none");
-const setStat=(k,t)=>{const c="dot "+(k==="ok"?"ok":k==="er"?"er":"");$("mDot").className=c;$("gmDot").className=c;$("mTxt").textContent=t;$("gmTxt").textContent=t};
+let adm=false,flt="all",sq="",aid="",view="gallery",playT=null,clients={},bRes={},settled=false;
+const pfx=()=>String(st.pfx||DEF_PFX).replace(/^\/+|\/+$/g,"");
+const livePosts=()=>Object.values(st.posts).filter(p=>p&&!p.del).sort((a,b)=>(b.ts||0)-(a.ts||0));
+const mySt=()=>adm?"approved":(st.users[vis.id]?.status||"none");
+const onlineCount=()=>Object.values(clients).filter(c=>c&&c.connected).length;
+const totalBrokers=()=>Object.keys(clients).length;
 
-function pubRaw(sub,val,ret=false){
-  if(!cli||!cli.connected)return false;
-  cli.publish(`${pfx()}/${sub}`,typeof val==="string"?val:JSON.stringify(val),{qos:0,retain:ret});
-  return true;
+function updCloudUI(){
+  const on=onlineCount(),tot=totalBrokers()||3;
+  const k=on>0?"ok":"er",t=on>0?`Cloud: ${on}/${tot} online`:"Cloud: odpájam...";
+  const dc="dot "+(k==="ok"?"ok":"er");
+  $("mDot").className=dc;$("gmDot").className=dc;$("mTxt").textContent=t;$("gmTxt").textContent=t;
+  if($("pCloudStat"))$("pCloudStat").textContent=t;
 }
-function pubPost(p){
-  const ok=pubRaw(`p/${p.id}`,{...p,synced:true},true);
-  if(ok){p.synced=true;pubRaw("ev",{ev:"post",p});log("Zverejnené: "+p.title,"ok")}
-  return ok;
+function pubAllBrokers(sub,val,ret=false){
+  const payload=typeof val==="string"?val:JSON.stringify(val),topic=`${pfx()}/${sub}`;
+  let sent=0;
+  Object.values(clients).forEach(c=>{
+    if(c&&c.connected){c.publish(topic,payload,{qos:ret?1:0,retain:ret});sent++}
+  });
+  return sent;
 }
-function pubUser(u){const ok=pubRaw(`u/${u.id}`,u,true);if(ok)pubRaw("ev",{ev:"user",u});return ok}
-function pubAll(){
-  if(!cli||!cli.connected)return toast("MQTT nie je pripojený");
-  st.posts.forEach(p=>{if(!p.id.startsWith("demo_")||st.posts.length<=3){p.synced=true;pubRaw(`p/${p.id}`,p,true)}});
-  Object.values(st.users).forEach(u=>pubRaw(`u/${u.id}`,u,true));
-  Object.entries(st.comments).forEach(([pid,arr])=>{if(arr.length)pubRaw(`c/${pid}`,arr.slice(0,40),true)});
-  saveS();renderAll();toast("☁️ Všetko odoslané do verejného cloudu");
-}
-function flushUnsynced(){
-  if(!cli||!cli.connected)return;
-  let n=0;
-  st.posts.forEach(p=>{if(!p.synced){if(pubPost(p))n++}});
-  if(n){saveS();toast(`Odoslaných ${n} čakajúcich príspevkov do cloudu`)}
+function pubPost(p){const s=pubAllBrokers(`p/${p.id}`,p,true);if(s){p.synced=true;pubAllBrokers("ev",{ev:"p",p});log(`☁️ Odoslané [${s}×]: ${p.title}`,"ok")}return s}
+function pubUser(u){const s=pubAllBrokers(`u/${u.id}`,u,true);if(s){u.synced=true;pubAllBrokers("ev",{ev:"u",u});log(`👤 Stav [${u.name}→${u.status}] (${s}×)`,"ok")}return s}
+function pubCom(pid,c){return pubAllBrokers(`c/${pid}/${c.id}`,c,true)}
+function broadcastAll(){
+  const n=onlineCount();if(!n)return toast("Žiadny broker nie je online");
+  livePosts().forEach(p=>{if(!p.id.startsWith("demo_")){p.synced=true;pubAllBrokers(`p/${p.id}`,p,true)}});
+  Object.values(st.posts).filter(p=>p.del).forEach(p=>pubAllBrokers(`p/${p.id}`,p,true));
+  Object.values(st.users).forEach(u=>{if(u.status!=="none")pubAllBrokers(`u/${u.id}`,u,true)});
+  Object.entries(st.comments).forEach(([pid,map])=>Object.values(map).forEach(c=>pubAllBrokers(`c/${pid}/${c.id}`,c,true)));
+  saveS();renderAll();toast(`☁️ Sync odoslaný na ${n} brokerov`);
 }
 function mergePost(p){
-  if(!p||!p.id||!p.title||!safeU(p.url))return;
-  const ex=st.posts.find(x=>x.id===p.id);
-  const clean={id:String(p.id).slice(0,40),title:String(p.title).slice(0,100),type:p.type==="ai"?"ai":"real",url:safeU(p.url),desc:String(p.desc||"").slice(0,700),author:String(p.author||"Člen").slice(0,40),date:String(p.date||""),likes:Number(p.likes)||0,synced:true};
-  if(ex){clean.likes=Math.max(ex.likes||0,clean.likes);Object.assign(ex,clean)}
-  else{st.posts.unshift(clean)}
+  if(!p||!p.id)return false;
+  const ex=st.posts[p.id];
+  if(ex&&(p.ts||0)<(ex.ts||0))return false;
+  if(p.del){st.posts[p.id]={id:p.id,del:true,ts:p.ts||Date.now()};saveS();return true}
+  if(!p.title||!safeU(p.url))return false;
+  const clean={id:String(p.id).slice(0,40),title:String(p.title).slice(0,100),type:p.type==="ai"?"ai":"real",url:safeU(p.url),desc:String(p.desc||"").slice(0,700),author:String(p.author||"Člen").slice(0,40),date:String(p.date||""),likes:Math.max(ex?.likes||0,Number(p.likes)||0),ts:Number(p.ts)||Date.now(),synced:true};
+  st.posts[clean.id]=clean;saveS();return true;
+}
+function mergeUser(u){
+  if(!u||!u.id)return false;
+  const ex=st.users[u.id],ts=Number(u.ts)||0;
+  if(ex&&ts<(ex.ts||0))return false;
+  if(ex&&ts===(ex.ts||0)&&ex.status===u.status)return false;
+  const prev=ex?.status;
+  st.users[u.id]={id:String(u.id).slice(0,40),name:String(u.name||"").slice(0,40),note:String(u.note||"").slice(0,120),status:u.status||"pending",ts,dt:String(u.dt||""),synced:true};
   saveS();
+  if(u.id===vis.id&&prev!==u.status){
+    if(u.status==="approved")toast("🎉 Prístup bol schválený!");
+    if(u.status==="blocked")toast("🚫 Správca ťa zablokoval.");
+    if(u.status==="removed"){vis.req=false;saveV()}
+    gate();
+  }else if(adm&&u.status==="pending"&&prev!=="pending")toast("🔔 Nová žiadosť: "+u.name);
+  return true;
+}
+function mergeCom(pid,c){
+  if(!pid||!c||!c.id||!c.text)return false;
+  if(!st.comments[pid])st.comments[pid]={};
+  if(st.comments[pid][c.id])return false;
+  st.comments[pid][c.id]={id:String(c.id).slice(0,40),author:String(c.author||"Člen").slice(0,40),text:String(c.text).slice(0,300),dt:String(c.dt||""),ts:Number(c.ts)||Date.now()};
+  saveS();return true;
+}
+function handleMsg(topic,buf){
+  const b=pfx();if(!topic.startsWith(b+"/"))return;
+  const sub=topic.slice(b.length+1),txt=buf.toString();if(!txt)return;
+  try{
+    const d=JSON.parse(txt);
+    if(sub.startsWith("p/")){if(mergePost(d))renderAll()}
+    else if(sub.startsWith("u/")){if(mergeUser(d))rUsers()}
+    else if(sub.startsWith("c/")){const parts=sub.split("/");if(parts.length>=3&&mergeCom(parts[1],d))rCom()}
+    else if(sub==="ev"){
+      if(d.ev==="p"&&mergePost(d.p))renderAll();
+      else if(d.ev==="u"&&mergeUser(d.u))rUsers();
+      else if(d.ev==="sync_req"&&onlineCount()>0){
+        livePosts().forEach(p=>{if(!p.id.startsWith("demo_"))pubAllBrokers(`p/${p.id}`,p,false)});
+        Object.values(st.users).forEach(u=>{if(u.status!=="none")pubAllBrokers(`u/${u.id}`,u,false)});
+      }
+    }
+  }catch{}
 }
 
-function connect(isF=false){
-  if(typeof mqtt==="undefined"){setStat("er","Chýba MQTT.js");return}
-  if(cli){try{cli.removeAllListeners();cli.end(true)}catch{}cli=null}
-  if(!isF)tried.clear();
-  const u=(st.mqtt.url||"").trim();if(!/^wss?:\/\//.test(u)){setStat("er","Neplatná WSS");return}
-  tried.add(u);const h=u.replace(/^wss?:\/\//,"").split("/")[0];
-  setStat("","Pripájam "+h+"...");
-  const o={clientId:"gc-"+Math.random().toString(16).slice(2,10),clean:true,connectTimeout:5500,reconnectPeriod:0};
-  if(st.mqtt.usr)o.username=st.mqtt.usr;if(st.mqtt.pw)o.password=st.mqtt.pw;
-  const t0=performance.now();let fin=false;
-  const fail=r=>{
-    if(fin)return;fin=true;bRes[u]={ok:false,e:r};setStat("er","Offline: "+h);log("Chyba "+h+": "+r,"er");rBrk();
-    if(st.mqtt.fail){const nx=BRK.find(b=>!tried.has(b.u));if(nx){st.mqtt.url=nx.u;st.mqtt.usr=nx.usr;st.mqtt.pw=nx.pw;saveS();syncB();setTimeout(()=>connect(true),250)}}
-  };
-  try{cli=mqtt.connect(u,o)}catch(e){fail(e.message);return}
-  const tm=setTimeout(()=>{if(!fin){try{cli.end(true)}catch{}fail("Timeout")}},6000);
-  cli.on("connect",()=>{
-    if(fin)return;fin=true;clearTimeout(tm);const ms=Math.round(performance.now()-t0);
-    bRes[u]={ok:true,ms};setStat("ok",`Cloud online · ${ms}ms`);log(`Pripojené ${h} (${ms}ms)`,"ok");rBrk();
-    const b=pfx();
-    cli.subscribe([`${b}/p/+`,`${b}/u/+`,`${b}/c/+`,`${b}/ev`],()=>{
-      flushUnsynced();
-      if(vis.req&&myStatus()==="none")pubUser({id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:new Date().toLocaleString("sk-SK")});
-    });
+function connectMesh(){
+  Object.values(clients).forEach(c=>{try{c.removeAllListeners();c.end(true)}catch{}});
+  clients={};settled=false;
+  if(typeof mqtt==="undefined"){log("MQTT.js CDN chýba","er");updCloudUI();return}
+  const list=[...BRK.filter(b=>b.mesh),...st.custom.map((u,i)=>({id:"cus"+i,n:"Vlastný",u}))];
+  list.forEach(b=>{
+    const o={clientId:"gc3-"+Math.random().toString(16).slice(2,9),clean:true,connectTimeout:6000,reconnectPeriod:4000};
+    if(b.usr)o.username=b.usr;if(b.pw)o.password=b.pw;
+    const t0=performance.now();
+    try{
+      const c=mqtt.connect(b.u,o);clients[b.u]=c;
+      c.on("connect",()=>{
+        bRes[b.u]={ok:true,ms:Math.round(performance.now()-t0)};
+        log(`✓ ${b.n} online (${bRes[b.u].ms}ms)`,"ok");
+        const p=pfx();
+        c.subscribe([`${p}/p/+`,`${p}/u/+`,`${p}/c/+/+`,`${p}/ev`],{qos:0},()=>{
+          c.publish(`${p}/ev`,JSON.stringify({ev:"sync_req"}),{qos:0});
+          // flush local unsynced items right after connect
+          livePosts().forEach(x=>{if(!x.synced){x.synced=true;pubAllBrokers(`p/${x.id}`,x,true)}});
+          const my=st.users[vis.id];if(my&&!my.synced&&my.status!=="none"){my.synced=true;pubAllBrokers(`u/${my.id}`,my,true)}
+          saveS();
+        });
+        updCloudUI();rBrk();
+        if(!settled){settled=true;setTimeout(()=>{if(vis.req&&!st.users[vis.id]){const u={id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:Date.now(),dt:new Date().toLocaleString("sk-SK")};st.users[u.id]=u;saveS();pubUser(u)}},2600)}
+      });
+      c.on("message",handleMsg);
+      c.on("error",e=>{bRes[b.u]={ok:false};log(`✕ ${b.n}: ${e.message||"chyba"}`,"er");updCloudUI();rBrk()});
+      c.on("close",()=>{updCloudUI();rBrk()});
+    }catch(e){bRes[b.u]={ok:false};log(`✕ ${b.n}: ${e.message}`,"er")}
   });
-  cli.on("message",(topic,buf)=>{
-    const txt=buf.toString(),sub=topic.slice(pfx().length+1);
-    if(sub.startsWith("p/")){
-      const id=sub.slice(2);
-      if(!txt){st.posts=st.posts.filter(x=>x.id!==id);saveS();renderAll();return}
-      try{mergePost(JSON.parse(txt));renderAll()}catch{}
-    }else if(sub.startsWith("u/")){
-      const id=sub.slice(2);
-      if(!txt){delete st.users[id];saveS();gate();rUsers();return}
-      try{const u=JSON.parse(txt);if(u&&u.id){st.users[u.id]=u;saveS();gate();rUsers()}}catch{}
-    }else if(sub.startsWith("c/")){
-      const pid=sub.slice(2);
-      try{const arr=JSON.parse(txt);if(Array.isArray(arr)){const cur=st.comments[pid]||[];arr.forEach(c=>{if(c&&c.id&&!cur.some(x=>x.id===c.id))cur.push(c)});st.comments[pid]=cur.sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,50);saveS();rCom()}}catch{}
-    }else if(sub==="ev"){
-      try{
-        const d=JSON.parse(txt);
-        if(d.ev==="post"&&d.p){mergePost(d.p);renderAll()}
-        else if(d.ev==="del"&&d.id){st.posts=st.posts.filter(x=>x.id!==d.id);saveS();renderAll()}
-        else if(d.ev==="user"&&d.u?.id){
-          const prev=st.users[d.u.id]?.status;st.users[d.u.id]=d.u;saveS();rUsers();
-          if(d.u.id===vis.id&&prev!==d.u.status){
-            if(d.u.status==="approved")toast("🎉 Prístup bol schválený!");
-            if(d.u.status==="blocked")toast("🚫 Správca ťa zablokoval.");
-            gate();
-          }else if(adm&&d.u.status==="pending"&&prev!=="pending")toast("🔔 Nová žiadosť: "+d.u.name);
-        }else if(d.ev==="urm"&&d.id){delete st.users[d.id];saveS();rUsers();gate()}
-      }catch{}
-    }
-  });
-  cli.on("error",e=>{clearTimeout(tm);if(!fin){try{cli.end(true)}catch{}fail(e.message||"Chyba")}});
+  updCloudUI();rBrk();
 }
 
 function gate(){
-  $("gPlate").src=imgSrc(st.posts[0]?.url);$("gCnt").textContent=st.posts.length;
-  const ms=myStatus();
+  const lp=livePosts();$("gPlate").src=imgSrc(lp[0]?.url);$("gCnt").textContent=lp.length;
+  const ms=mySt();
   if(ms==="approved"){showApp();return}
-  $("topbar").style.display="none";
-  document.querySelectorAll(".v").forEach(x=>x.classList.remove("on"));
-  $("v-gate").classList.add("on");
+  $("topbar").style.display="none";document.querySelectorAll(".v").forEach(x=>x.classList.remove("on"));$("v-gate").classList.add("on");
   $("gForm").style.display=(ms!=="blocked"&&!vis.req)?"block":"none";
   $("gPend").style.display=(ms!=="blocked"&&vis.req)?"block":"none";
   $("gBlock").style.display=(ms==="blocked")?"block":"none";
-  $("pLbl").textContent=vis.name;$("pIdLbl").textContent=vis.id;$("bLbl").textContent=vis.name||vis.id;
+  $("pLbl").textContent=vis.name;$("pIdLbl").textContent=vis.id;$("bLbl").textContent=vis.name||vis.id;updCloudUI();
 }
 function showApp(){
-  $("topbar").style.display="flex";
-  const nm=adm?"Admin":(vis.name||"Člen");
-  $("uNm").textContent=nm;$("uAv").textContent=nm[0].toUpperCase();
-  $("aDel").style.display=adm?"inline-flex":"none";
+  $("topbar").style.display="flex";const nm=adm?"Admin":(vis.name||"Člen");
+  $("uNm").textContent=nm;$("uAv").textContent=nm[0].toUpperCase();$("aDel").style.display=adm?"inline-flex":"none";
   updBadge();go(view==="gate"?"gallery":view);
 }
 function go(v){
   if(v==="admin"&&!adm){$("admErr").style.display="none";$("admPw").value="";$("authMod").classList.add("on");setTimeout(()=>$("admPw").focus(),50);return}
-  if(myStatus()!=="approved"&&v!=="admin"){gate();return}
+  if(mySt()!=="approved"&&v!=="admin"){gate();return}
   if(v==="real"){flt="real";v="gallery"}else if(v==="ai"){flt="ai";v="gallery"}else if(v==="gallery")flt="all";
   view=v;document.querySelectorAll(".v").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   document.querySelectorAll(".ni").forEach(b=>b.classList.toggle("on",b.dataset.n===(v==="gallery"?(flt==="all"?"gallery":flt):v)));
@@ -465,8 +428,8 @@ function go(v){
   if(v==="gallery")rGal();if(v==="admin"){rUsers();rAPosts();rBrk()}
 }
 const updBadge=()=>{const n=Object.values(st.users).filter(u=>u.status==="pending").length;const b=$("pBadge");b.style.display=adm&&n?"grid":"none";b.textContent=n};
-const filt=()=>st.posts.filter(p=>(flt==="all"||p.type===flt)&&(!sq||p.title.toLowerCase().includes(sq)||p.desc.toLowerCase().includes(sq)||p.author.toLowerCase().includes(sq)));
-const renderAll=()=>{$("gCnt").textContent=st.posts.length;$("gPlate").src=imgSrc(st.posts[0]?.url);rGal();rUsers();rAPosts()};
+const filt=()=>livePosts().filter(p=>(flt==="all"||p.type===flt)&&(!sq||p.title.toLowerCase().includes(sq)||p.desc.toLowerCase().includes(sq)||p.author.toLowerCase().includes(sq)));
+const renderAll=()=>{const lp=livePosts();$("gCnt").textContent=lp.length;$("gPlate").src=imgSrc(lp[0]?.url);rGal();rUsers();rAPosts()};
 
 function rGal(){
   const L=filt(),R=$("rList");
@@ -478,62 +441,47 @@ function rGal(){
 }
 function rAct(L=filt()){
   const i=Math.max(0,L.findIndex(p=>p.id===aid)),p=L[i];if(!p)return;
-  $("stImg").src=imgSrc(p.url);
-  $("stType").className="tb "+(p.type==="ai"?"ai":"real");
-  $("stType").textContent=p.type==="ai"?"✨ AI JEDLO":"🍽️ REÁLNE";
-  $("stExt").textContent=extOf(p.url);
-  $("stNum").textContent=`${i+1}/${L.length}`;
-  $("stBar").style.width=`${((i+1)/L.length)*100}%`;
-  $("aTitle").textContent=p.title;$("aDate").textContent=p.date||"—";
-  $("aSync").textContent=p.synced?"CLOUD ✓":"LOKÁLNE";
-  $("aSync").style.color=p.synced?"#34d399":"#fbbf24";
-  $("aLikes").textContent=p.likes||0;$("aAuth").textContent=p.author;
-  $("aAv").textContent=(p.author||"G")[0].toUpperCase();
-  $("aHost").textContent="Zdroj: "+hostOf(p.url);
-  $("aDesc").textContent=p.desc||"";
-  $("aOrig").href=SVGS[p.url]?"#":safeU(p.url);
-  $("aOrig").style.display=SVGS[p.url]?"none":"inline-flex";
-  $("aDel").style.display=adm?"inline-flex":"none";
+  $("stImg").src=imgSrc(p.url);$("stType").className="tb "+(p.type==="ai"?"ai":"real");$("stType").textContent=p.type==="ai"?"✨ AI JEDLO":"🍽️ REÁLNE";
+  $("stExt").textContent=extOf(p.url);$("stNum").textContent=`${i+1}/${L.length}`;$("stBar").style.width=`${((i+1)/L.length)*100}%`;
+  $("aTitle").textContent=p.title;$("aDate").textContent=p.date||"—";$("aSync").textContent=p.synced?"CLOUD ✓":"ČAKÁ NA CLOUD";
+  $("aSync").style.color=p.synced?"#34d399":"#fbbf24";$("aLikes").textContent=p.likes||0;$("aAuth").textContent=p.author;
+  $("aAv").textContent=(p.author||"G")[0].toUpperCase();$("aHost").textContent="Zdroj: "+hostOf(p.url);$("aDesc").textContent=p.desc||"";
+  $("aOrig").href=SVGS[p.url]?"#":safeU(p.url);$("aOrig").style.display=SVGS[p.url]?"none":"inline-flex";$("aDel").style.display=adm?"inline-flex":"none";
   rCom();
 }
 function rCom(){
-  const L=st.comments[aid]||[];
+  const L=Object.values(st.comments[aid]||{}).sort((a,b)=>(b.ts||0)-(a.ts||0));
   $("cHead").textContent=`Komentáre (${L.length})`;$("aCC").textContent=`${L.length} komentárov`;
   $("cList").innerHTML=L.length?L.map(c=>`<div class="ci"><div class="cav">${esc((c.author||"G")[0].toUpperCase())}</div><div><div style="font-size:.8rem"><strong>${esc(c.author)}</strong> <span style="color:var(--mu)">${esc(c.dt||"")}</span></div><div style="font-size:.9rem;color:#dce3f0">${esc(c.text)}</div></div></div>`).join(""):`<div style="color:var(--mu);font-size:.85rem">Zatiaľ bez komentárov.</div>`;
 }
 function rUsers(){
   updBadge();const all=Object.values(st.users);
   const P=all.filter(u=>u.status==="pending"),A=all.filter(u=>u.status==="approved"),B=all.filter(u=>u.status==="blocked");
-  $("tbPend").innerHTML=P.length?P.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td>${esc(u.note||"—")}</td><td style="white-space:nowrap"><button class="btn sm b-gn" data-ua="${esc(u.id)}">✓ Schváliť</button> <button class="btn sm b-rd" data-ub="${esc(u.id)}">🚫 Zablokovať</button> <button class="btn sm" data-ux="${esc(u.id)}">✕</button></td></tr>`).join(""):`<tr><td colspan="3" style="color:var(--mu)">Žiadne žiadosti.</td></tr>`;
-  $("tbApp").innerHTML=A.length?A.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td><code>${esc(u.id)}</code></td><td style="white-space:nowrap"><button class="btn sm b-rd" data-ub="${esc(u.id)}">🚫 Zablokovať</button> <button class="btn sm" data-ux="${esc(u.id)}">Odobrať</button></td></tr>`).join(""):`<tr><td colspan="3" style="color:var(--mu)">Žiadni schválení.</td></tr>`;
+  $("tbPend").innerHTML=P.length?P.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td>${esc(u.note||"—")}</td><td style="white-space:nowrap"><button class="btn sm b-gn" data-ua="${esc(u.id)}">✓ Schváliť</button> <button class="btn sm b-rd" data-ub="${esc(u.id)}">🚫 Zablokovať</button> <button class="btn sm" data-ux="${esc(u.id)}">✕</button></td></tr>`).join(""):`<tr><td colspan="3" style="color:var(--mu)">Žiadne čakajúce žiadosti.</td></tr>`;
+  $("tbApp").innerHTML=A.length?A.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td><code>${esc(u.id)}</code></td><td style="white-space:nowrap"><button class="btn sm b-rd" data-ub="${esc(u.id)}">🚫 Zablokovať</button> <button class="btn sm" data-ux="${esc(u.id)}">Odobrať</button></td></tr>`).join(""):`<tr><td colspan="3" style="color:var(--mu)">Žiadni schválení členovia.</td></tr>`;
   $("tbBlk").innerHTML=B.length?B.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td><code>${esc(u.id)}</code></td><td><button class="btn sm b-gn" data-ux="${esc(u.id)}">Odblokovať</button></td></tr>`).join(""):`<tr><td colspan="3" style="color:var(--mu)">Nikto zablokovaný.</td></tr>`;
-  document.querySelectorAll("[data-ua]").forEach(b=>b.onclick=()=>{const u=st.users[b.dataset.ua];if(!u)return;u.status="approved";saveS();pubUser(u);rUsers();toast("Schválený: "+u.name)});
-  document.querySelectorAll("[data-ub]").forEach(b=>b.onclick=()=>{const u=st.users[b.dataset.ub];if(!u)return;u.status="blocked";saveS();pubUser(u);rUsers();toast("Zablokovaný: "+u.name)});
-  document.querySelectorAll("[data-ux]").forEach(b=>b.onclick=()=>{const id=b.dataset.ux;delete st.users[id];saveS();pubRaw(`u/${id}`,"",true);pubRaw("ev",{ev:"urm",id});rUsers();toast("Odstránený / odblokovaný")});
+  const setU=(id,status)=>{const u=st.users[id];if(!u)return;u.status=status;u.ts=Date.now();u.synced=false;saveS();pubUser(u);rUsers();toast(status==="approved"?"Schválený: "+u.name:status==="blocked"?"Zablokovaný: "+u.name:"Odstránený / odblokovaný")};
+  document.querySelectorAll("[data-ua]").forEach(b=>b.onclick=()=>setU(b.dataset.ua,"approved"));
+  document.querySelectorAll("[data-ub]").forEach(b=>b.onclick=()=>setU(b.dataset.ub,"blocked"));
+  document.querySelectorAll("[data-ux]").forEach(b=>b.onclick=()=>setU(b.dataset.ux,"removed"));
 }
 function rAPosts(){
-  $("tbPosts").innerHTML=st.posts.map(p=>`<tr><td><img src="${esc(imgSrc(p.url))}" style="width:62px;height:36px;object-fit:cover;border-radius:6px"></td><td><strong>${esc(p.title)}</strong></td><td>${p.type==="ai"?"AI":"Reálne"}</td><td>${esc(p.author)}</td><td><button class="btn sm b-rd" data-dl="${esc(p.id)}">Zmazať</button></td></tr>`).join("");
+  $("tbPosts").innerHTML=livePosts().map(p=>`<tr><td><img src="${esc(imgSrc(p.url))}" style="width:62px;height:36px;object-fit:cover;border-radius:6px"></td><td><strong>${esc(p.title)}</strong></td><td>${p.type==="ai"?"AI":"Reálne"}</td><td>${esc(p.author)}</td><td>${p.synced?'<span style="color:#34d399">CLOUD</span>':'<span style="color:#fbbf24">Čaká</span>'}</td><td><button class="btn sm b-rd" data-dl="${esc(p.id)}">Zmazať</button></td></tr>`).join("");
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>delPost(b.dataset.dl));
 }
 function delPost(id){
-  if(!adm)return;st.posts=st.posts.filter(p=>p.id!==id);if(aid===id)aid=st.posts[0]?.id||"";
-  saveS();pubRaw(`p/${id}`,"",true);pubRaw("ev",{ev:"del",id});renderAll();toast("Príspevok zmazaný z cloudu");
-}
-function syncB(){
-  $("bUrl").value=st.mqtt.url;$("bUsr").value=st.mqtt.usr||"";$("bPwd").value=st.mqtt.pw||"";$("bPfx").value=st.mqtt.pfx;$("bFail").checked=!!st.mqtt.fail;
-  const m=BRK.find(x=>x.u===st.mqtt.url);$("bPre").value=m?m.id:"custom";
+  if(!adm)return;const tomb={id,del:true,ts:Date.now()};st.posts[id]=tomb;saveS();
+  pubAllBrokers(`p/${id}`,tomb,true);pubAllBrokers("ev",{ev:"p",p:tomb});renderAll();toast("Zmazané z cloudu");
 }
 function rBrk(){
-  $("bPre").innerHTML=BRK.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join("")+`<option value="custom">Vlastný WSS</option>`;
-  syncB();
-  $("tbBrk").innerHTML=BRK.map(b=>{
-    const r=bRes[b.u],on=st.mqtt.url===b.u;
-    return`<tr style="${on?"background:rgba(236,45,121,.12)":""}"><td><strong>${esc(b.n)}</strong></td><td><code>${esc(b.u)}</code></td><td>${!r?"—":r.ok?`<span style="color:#34d399">${r.ms}ms</span>`:`<span style="color:#f87171">Chyba</span>`}</td><td><button class="btn sm ${on?"b-gn":"b-pk"}" data-ubr="${b.id}">${on?"Aktívny":"Použiť"}</button></td></tr>`;
+  $("bPfx").value=pfx();
+  const all=[...BRK,...st.custom.map((u,i)=>({id:"c"+i,n:"Vlastný WSS",u,mesh:true}))];
+  $("tbBrk").innerHTML=all.map(b=>{
+    const c=clients[b.u],on=c&&c.connected,r=bRes[b.u];
+    return`<tr style="${on?"background:rgba(16,185,129,.1)":""}"><td><strong>${esc(b.n)}</strong>${b.mesh?' <span class="eb" style="color:#34d399">MESH</span>':""}</td><td><code>${esc(b.u)}</code></td><td>${on?'<span style="color:#34d399;font-weight:700">Online</span>':r&&!r.ok?'<span style="color:#f87171">Chyba</span>':'<span style="color:var(--mu)">—</span>'}</td><td>${r?.ms?r.ms+"ms":"—"}</td></tr>`;
   }).join("");
-  document.querySelectorAll("[data-ubr]").forEach(x=>x.onclick=()=>{const b=BRK.find(k=>k.id===x.dataset.ubr);st.mqtt.url=b.u;st.mqtt.usr=b.usr;st.mqtt.pw=b.pw;saveS();connect();toast("Broker: "+b.n)});
 }
 
-// Events
 document.querySelectorAll(".ni").forEach(b=>b.onclick=()=>go(b.dataset.n));
 $("logoBtn").onclick=()=>go("gallery");$("qPub").onclick=()=>go("publish");
 ["gAdm1","gAdm2","gAdm3"].forEach(id=>$(id).onclick=()=>go("admin"));
@@ -545,11 +493,13 @@ $("admForm").onsubmit=async e=>{
 };
 $("lockBtn").onclick=()=>{adm=false;gate()};
 $("reqForm").onsubmit=e=>{
-  e.preventDefault();vis.name=$("rName").value.trim();vis.note=$("rNote").value.trim();vis.req=true;saveV();
-  const u={id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:new Date().toLocaleString("sk-SK")};
-  st.users[u.id]=u;saveS();pubUser(u);gate();toast("Žiadosť odoslaná!");
+  e.preventDefault();if(mySt()==="blocked")return gate();
+  vis.name=$("rName").value.trim();vis.note=$("rNote").value.trim();vis.req=true;saveV();
+  const u={id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:Date.now(),dt:new Date().toLocaleString("sk-SK"),synced:false};
+  st.users[u.id]=u;saveS();const s=pubUser(u);gate();
+  toast(s?`Žiadosť odoslaná do cloudu (${s} brokerov)!`:"Uložené — odošle sa hneď po pripojení!");
 };
-$("reReq").onclick=()=>{const u={id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:new Date().toLocaleString("sk-SK")};pubUser(u);toast("Znova odoslané")};
+$("reReq").onclick=()=>{if(mySt()==="blocked")return gate();const u={id:vis.id,name:vis.name,note:vis.note,status:"pending",ts:Date.now(),dt:new Date().toLocaleString("sk-SK"),synced:false};st.users[u.id]=u;saveS();const s=pubUser(u);toast(s?`Znova odoslané (${s}×)`:"Cloud sa ešte pripája...")};
 $("chName").onclick=()=>{vis.req=false;saveV();gate()};
 $("sForm").onsubmit=e=>{e.preventDefault();sq=$("sInp").value.trim().toLowerCase();go("gallery")};
 $("sInp").oninput=()=>{sq=$("sInp").value.trim().toLowerCase();if(view==="gallery")rGal()};
@@ -561,14 +511,14 @@ $("pFit").onclick=()=>$("stImg").classList.toggle("fit");
 $("pFull").onclick=()=>{$("lbImg").src=$("stImg").src;$("lbMod").classList.add("on")};
 $("lbMod").onclick=()=>$("lbMod").classList.remove("on");
 $("aDel").onclick=()=>delPost(aid);
-$("aCopy").onclick=async()=>{const p=st.posts.find(x=>x.id===aid);if(p&&!SVGS[p.url])try{await navigator.clipboard.writeText(p.url);toast("URL skopírovaná")}catch{toast(p.url)}};
-$("likeBtn").onclick=()=>{const p=st.posts.find(x=>x.id===aid);if(!p)return;p.likes=(p.likes||0)+1;saveS();pubPost(p);rAct()};
+$("aCopy").onclick=async()=>{const p=st.posts[aid];if(p&&!SVGS[p.url])try{await navigator.clipboard.writeText(p.url);toast("URL skopírovaná")}catch{toast(p.url)}};
+$("likeBtn").onclick=()=>{const p=st.posts[aid];if(!p||p.del)return;p.likes=(p.likes||0)+1;p.ts=Date.now();saveS();pubPost(p);rAct()};
 $("cForm").onsubmit=e=>{
   e.preventDefault();const t=$("cInp").value.trim();if(!t||!aid)return;
-  const c={id:"c_"+Date.now().toString(36),author:adm?"Admin":(vis.name||"Člen"),text:t,dt:new Date().toLocaleTimeString("sk-SK"),ts:Date.now()};
-  const arr=st.comments[aid]||[];arr.unshift(c);st.comments[aid]=arr;$("cInp").value="";saveS();pubRaw(`c/${aid}`,arr.slice(0,40),true);rCom();
+  const c={id:"c_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),author:adm?"Admin":(vis.name||"Člen"),text:t,dt:new Date().toLocaleTimeString("sk-SK"),ts:Date.now()};
+  mergeCom(aid,c);$("cInp").value="";pubCom(aid,c);rCom();
 };
-$("refBtn").onclick=()=>{if(!cli||!cli.connected){connect();return toast("Pripájam...")}const b=pfx();cli.unsubscribe(`${b}/p/+`,()=>cli.subscribe(`${b}/p/+`));toast("Obnovujem verejné jedlá...")};
+$("refBtn").onclick=()=>{const n=pubAllBrokers("ev",{ev:"sync_req"});if(!n){connectMesh();toast("Prepojujem cloud...")}else toast(`Obnovujem cez ${n} brokerov...`)};
 $("pUrl").oninput=()=>{
   const u=safeU($("pUrl").value),b=$("pPrevBox"),inf=$("pInfo");
   if(!u){b.textContent="Vlož platnú https:// URL obrázka";inf.textContent="";return}
@@ -576,30 +526,30 @@ $("pUrl").oninput=()=>{
   inf.innerHTML=`Formát: <code>${esc(extOf(u))}</code> ${u.includes("catbox.moe")?'· <span style="color:#34d399">Catbox.me ✓</span>':""}`;
 };
 $("pubForm").onsubmit=e=>{
-  e.preventDefault();const u=safeU($("pUrl").value);if(!u)return toast("Neplatná URL");
-  const p={id:"p_"+Date.now().toString(36),title:$("pTit").value.trim(),type:$("pTyp").value==="ai"?"ai":"real",url:u,desc:$("pDes").value.trim(),author:adm?"Admin":(vis.name||"Člen"),date:new Date().toLocaleDateString("sk-SK"),likes:0,synced:false};
-  st.posts.unshift(p);aid=p.id;const ok=pubPost(p);saveS();$("pubForm").reset();$("pPrevBox").textContent="Vlož URL obrázka z Catbox.me";$("pInfo").textContent="";
-  flt="all";go("gallery");toast(ok?"☁️ Verejne zverejnené do cloudu!":"Uložené lokálne — odošle sa hneď po pripojení!");
+  e.preventDefault();const u=safeU($("pUrl").value);if(!u)return toast("Neplatná URL (musí začínať na https://)");
+  const p={id:"p_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),title:$("pTit").value.trim(),type:$("pTyp").value==="ai"?"ai":"real",url:u,desc:$("pDes").value.trim(),author:adm?"Admin":(vis.name||"Člen"),date:new Date().toLocaleDateString("sk-SK"),likes:0,ts:Date.now(),synced:false};
+  st.posts[p.id]=p;aid=p.id;const s=pubPost(p);saveS();$("pubForm").reset();$("pPrevBox").textContent="Vlož URL obrázka z Catbox.me";$("pInfo").textContent="";
+  flt="all";go("gallery");toast(s?`☁️ Verejne zverejnené (${s} brokerov)!`:"Uložené — odošle sa hneď po pripojení!");
 };
 document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-a]").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".ap").forEach(p=>p.style.display=p.id==="ap-"+b.dataset.a?"block":"none")});
-$("pushAll").onclick=pubAll;
-$("bPre").onchange=()=>{const b=BRK.find(x=>x.id===$("bPre").value);if(b){$("bUrl").value=b.u;$("bUsr").value=b.usr;$("bPwd").value=b.pw}};
-$("bSave").onclick=()=>{st.mqtt={url:$("bUrl").value.trim(),usr:$("bUsr").value.trim(),pw:$("bPwd").value,pfx:$("bPfx").value.trim()||"gastrocloud/public-v2",fail:$("bFail").checked};saveS();connect();toast("Uložené")};
+$("pushAll").onclick=broadcastAll;
+$("bAdd").onclick=()=>{const u=$("bCustom").value.trim();if(!/^wss?:\/\//.test(u))return toast("Zadaj wss://...");if(!st.custom.includes(u)){st.custom.push(u);saveS();connectMesh()}$("bCustom").value=""};
+$("bReconn").onclick=()=>{st.pfx=$("bPfx").value.trim()||DEF_PFX;saveS();connectMesh();toast("Prepojujem všetky brokery...")};
 $("bTest").onclick=async()=>{
   $("bTest").disabled=true;
   await Promise.all(BRK.map(b=>new Promise(res=>{
-    if(typeof mqtt==="undefined"){bRes[b.u]={ok:false};return res()}
+    if(typeof mqtt==="undefined")return res();
     const t0=performance.now();let d=false,c=null;const f=r=>{if(d)return;d=true;clearTimeout(tm);try{c&&c.end(true)}catch{}bRes[b.u]=r;rBrk();res()};
     const tm=setTimeout(()=>f({ok:false}),4e3);
     try{const o={clientId:"pt-"+Math.random().toString(16).slice(2,7),clean:true,connectTimeout:3800,reconnectPeriod:0};if(b.usr)o.username=b.usr;if(b.pw)o.password=b.pw;c=mqtt.connect(b.u,o);c.on("connect",()=>f({ok:true,ms:Math.round(performance.now()-t0)}));c.on("error",()=>f({ok:false}))}catch{f({ok:false})}
   })));
-  $("bTest").disabled=false;toast("Test hotový");
+  $("bTest").disabled=false;toast("Test WSS hotový");
 };
 $("pwForm").onsubmit=async e=>{e.preventDefault();st.adminHash=await hsh($("newPw").value);saveS();$("newPw").value="";toast("Heslo uložené")};
 $("expBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st)],{type:"application/json"}));a.download="gastrocloud.json";a.click()};
-$("impInp").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d.posts)){st=d;saveS();renderAll();toast("Importované")}}catch{toast("Chybný JSON")}};r.readAsText(f)};
+$("impInp").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.posts){st=d;saveS();renderAll();toast("Importované")}}catch{toast("Chybný JSON")}};r.readAsText(f)};
 
-(async()=>{if(!st.adminHash){st.adminHash=await hsh("admin2026");saveS()}rBrk();renderAll();gate();connect()})();
+(async()=>{if(!st.adminHash){st.adminHash=await hsh("admin2026");saveS()}renderAll();gate();connectMesh()})();
 })();
 </script>
 </body>
